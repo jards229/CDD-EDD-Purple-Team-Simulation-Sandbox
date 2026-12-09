@@ -33,7 +33,7 @@ const DESK_ORDER = ["d1", "d2", "d3", "d4"];
 const DESK_META = {
   d1: { n: 1, name: "Individual onboarding (CDD)", plain: "Check one new person's ID and details, screen them, rate the risk, decide how much diligence they need.", practise: "Spotting mismatches between documents, clearing screening hits by comparing named identifiers, and matching diligence to risk.", ch: ["ch1", "ch2", "ch4"], conc: ["ch7"], built: "Built" },
   d2: { n: 2, name: "Business onboarding (KYB and ownership)", plain: "Check a company's papers, find the real people behind it, rate the risk.", practise: "Working out who owns 20 percent or more, directly or through other companies, and who controls the company by other means.", ch: ["ch3", "ch2"], conc: ["ch7"], built: "Built" },
-  d3: { n: 3, name: "EDD file", plain: "Build the deeper file for a high-risk customer: PEP, source of funds, source of wealth, approval note.", practise: "Matching each wealth claim to evidence and writing an approval note for senior management.", ch: ["ch5"], conc: ["ch7"], built: "Planned for milestone 3" },
+  d3: { n: 3, name: "EDD file", plain: "Build the deeper file for a high-risk customer: PEP, source of funds, source of wealth, approval note.", practise: "Matching each wealth claim to evidence and writing an approval note for senior management.", ch: ["ch5"], conc: ["ch7"], built: "Built" },
   d4: { n: 4, name: "Periodic and trigger review", plain: "Compare what the file says with what the account does, then keep, raise or lower the rating.", practise: "Finding gaps between expected and actual activity and justifying a rating change with a named fact.", ch: ["ch6"], conc: ["ch7"], built: "Planned for milestone 3" }
 };
 const LEVELS = { 1: "1 Easy", 2: "2 Normal", 3: "3 Hard", 4: "4 Mixed" };
@@ -69,7 +69,7 @@ function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(flush, 300); }
 function flush() { clearTimeout(saveT); const w = curW(); if (w) accrue(w); if (S.desk && WORK[S.desk]) lsSet(S.desk + ".work", WORK[S.desk]); lsSet("draft", { view: S.view, desk: S.desk, caseId: S.caseId, hb: S.hb }); saveLine("Saved in this browser " + hhmmss(Date.now()) + "."); }
 function accrue(w) { const n = Date.now(); if (S.view === "case" && !w.done && document.visibilityState === "visible") w.elapsed += Math.min(n - w.last, 5000); w.last = n; }
 function log(txt) { const w = curW(); if (!w) return; const a = w.audit, l = a[a.length - 1]; if (l && l.x === txt) return; a.push({ t: Date.now(), x: txt }); }
-function hasWork(w) { return !!w && (w.audit.length > 1 || Object.keys(w.fig).length > 0 || Object.keys(w.own || {}).length > 0 || !!w.reason || !!w.dec || !!w.note); }
+function hasWork(w) { return !!w && (w.audit.length > 1 || Object.keys(w.fig).length > 0 || Object.keys(w.own || {}).length > 0 || Object.keys(w.ev || {}).length > 0 || !!w.reason || !!w.dec || !!w.note); }
 function statusOf(desk, desc, seat) { const w = getW(desk, desc.id, seat, false); if (w && w.done) return "Completed"; if (w) return "In progress"; return "Action required"; }
 
 /* ----- app state ----- */
@@ -116,6 +116,9 @@ function auditFor(path, val, c, w) {
   if (p[0] === "factors") return `Risk factor "${(D.factors.find(f => f.id === p[1]) || {}).label}" set to ${LVL[val]}`;
   if (p[0] === "own" && p[2] === "basis") return `Ownership: recorded what ${((c.own.persons.concat(c.own.corps)).find(x => x.id === p[1]) || {}).name || "a person"} is`;
   if (p[0] === "own" && p[2] === "state") return `Ownership: recorded whether the person behind ${((c.own.corps).find(x => x.id === p[1]) || {}).name || "a holder"} is shown`;
+  if (p[0] === "ev" && p[2] === "doc") return `Evidence: linked a document to the claim "${((c.claims || []).find(x => x.id === p[1]) || {}).text || "a claim"}"`;
+  if (p[0] === "ev" && p[2] === "res") return `Evidence: recorded what the document shows for "${((c.claims || []).find(x => x.id === p[1]) || {}).text || "a claim"}"`;
+  if (p[0] === "ev" && p[2] === "amt") return `Evidence: recorded the amount the document supports for "${((c.claims || []).find(x => x.id === p[1]) || {}).text || "a claim"}"`;
   if (path === "esc") return val === "yes" ? "Marked for senior review" : "Kept at analyst level";
   if (path === "ov.band") return val ? `Band override to ${val}` : "Band override removed";
   if (path === "dec") return `Decision selected: ${(D.decisions.find(d => d.id === val) || {}).label}`;
@@ -192,7 +195,7 @@ VIEWS.case = function () {
   return bar + `<div class="cw"><div class="split">${conceal ? concealPanes(c, w, D) : analystPanes(c, w, D)}</div></div>`;
 };
 function strip(c, w) {
-  const u = c.cust, rate = w.done || suggestBand(c, w) ? bandOf(c, w) || "Not rated yet" : "Not rated yet";
+  const u = c.cust, rate = DESKS[c.desk].fixedRating ? DESKS[c.desk].fixedRating(c, w) : w.done || suggestBand(c, w) ? bandOf(c, w) || "Not rated yet" : "Not rated yet";
   return `<section class="card strip" aria-label="Customer"><h2>${esc(u.name)}</h2><p class="small" style="margin:0 0 8px">${esc(u.caseType)}</p><dl>
 <dt>Customer type</dt><dd>${esc(u.type)}</dd><dt>Customer ID</dt><dd>${esc(u.custId)}</dd><dt>Onboarding date</dt><dd>${esc(fmtD(u.onboard))}</dd>
 <dt>Declared purpose</dt><dd>${esc(u.purpose)}</dd><dt>Product requested</dt><dd>${esc(u.product)}</dd><dt>Branch or channel</dt><dd>${esc(u.channel)}</dd>
@@ -215,18 +218,18 @@ function analystPanes(c, w, D) {
 <section class="card panel" role="tabpanel" aria-labelledby="tab-${cur}">${TABS[cur](c, w, D)}</section></div>
 <div class="pane r">${decisionPanel(c, w, D)}${dock(c, w, D)}</div>`;
 }
-const TAB_NAME = { profile: "Profile", documents: "Documents", ownership: "Ownership", screening: "Screening", risk: "Risk", activity: "Activity", notes: "Notes" };
+const TAB_NAME = { profile: "Profile", documents: "Documents", evidence: "Evidence", ownership: "Ownership", screening: "Screening", risk: "Risk", activity: "Activity", notes: "Notes" };
 const TABS = {};
 TABS.profile = function (c, w, D) {
   return `<h2>Profile: application as submitted</h2>${kv(c.form)}<h3>Desk rules (this practice institution; invented)</h3><ol>${c.rules.map(r => `<li>${esc(r)}</li>`).join("")}</ol>
 <p class="small">Case date for this file: <b>${esc(fmtD(c.today))}</b>. Every date in this case is counted from it.</p>`;
 };
-function docCard(c, d, w, readOnly) {
+function docCard(c, d, w, readOnly, noDec) {
   const dw = w.docs[d.id] || {}, open = dw.opened || readOnly;
   const head = `<header><b>${esc(d.type)}</b><span class="small">${esc(d.issuer)}</span>${!readOnly ? (open ? `<span class="tag ok">Opened</span>` : `<button class="btn sm" data-act="open-doc" data-id="${d.id}">Open document</button>`) : ""}</header>`;
   if (!open) return `<article class="doc" id="doc-${d.id}">${head}</article>`;
   const rows = [["Type", d.type], ["Issuer", d.issuer], ["Number", d.number], ["Name as printed", d.name], [d.dobLabel || "Date of birth", d.dob ? fmtD(d.dob) : null], ["Issued", d.issued ? fmtD(d.issued) : null], ["Expiry", d.expiry ? fmtD(d.expiry) : (d.noExpiry ? "No expiry printed" : null)], ["Address", d.address]].concat(d.extra || []);
-  const dec = readOnly ? "" : `<h3>Your decision on this document</h3>${radios("docs." + d.id + ".dec", w, DOC_DEC)}<label for="${bid("docs." + d.id + ".reason")}">Reason (type it yourself)</label>${ta("docs." + d.id + ".reason", w, "What you compared and why", 2)}`;
+  const dec = readOnly || noDec ? "" : `<h3>Your decision on this document</h3>${radios("docs." + d.id + ".dec", w, DOC_DEC)}<label for="${bid("docs." + d.id + ".reason")}">Reason (type it yourself)</label>${ta("docs." + d.id + ".reason", w, "What you compared and why", 2)}`;
   return `<article class="doc" id="doc-${d.id}">${head}<div class="body">${kv(rows)}<div class="imgnote"><b>Image note:</b> ${esc(d.note)}</div>${dec}</div></article>`;
 }
 TABS.documents = function (c, w, D) {
@@ -268,11 +271,11 @@ TABS.notes = function (c, w, D) {
 
 /* decision panel + dock */
 function decisionPanel(c, w, D) {
-  const hold = w.dec === "hold" || w.dec === "approve_cond";
+  const holdIds = D.holdDecs || ["hold", "approve_cond"], hold = holdIds.includes(w.dec), reqHead = (D.reqHead && D.reqHead[w.dec]) || (w.dec === "approve_cond" ? "Conditions to name (documents still to come)" : "Documents to request (name which)");
   return `<section class="card" aria-label="Decision panel"><h2>Figures and findings you recorded</h2>${D.findings(c, w)}
 <label for="${bid("reason")}">Reason for your decision (type it yourself)</label>${ta("reason", w, "State the fact or record that drives the decision", 4)}
 <h3>Decision</h3><div class="rg" style="flex-direction:column" role="radiogroup" aria-label="Decision">${D.decisions.map(d => `<label><input type="radio" name="dec" id="${bid("dec", d.id)}" data-bind="dec" value="${d.id}" ${w.dec === d.id ? "checked" : ""}> ${esc(d.label)}</label>`).join("")}</div>
-${hold ? `<h3>${w.dec === "approve_cond" ? "Conditions to name (documents still to come)" : "Documents to request (name which)"}</h3>${D.requests.map(r => chk("req." + r.id, w, r.label)).join("")}` : ""}
+${hold ? `<h3>${reqHead}</h3>${D.requests.map(r => chk("req." + r.id, w, r.label)).join("")}` : ""}
 ${D.extraPanel ? D.extraPanel(c, w) : ""}
 <label for="${bid("note")}">Case note for the file</label><p class="small" style="margin:0 0 4px">Structure: what I checked, what I found, what I decided, why.</p>${ta("note", w, "What I checked: ... What I found: ... What I decided: ... Why: ...", 5)}</section>`;
 }
@@ -377,7 +380,7 @@ VIEWS.score = function () {
   };
   return `<div class="crumb"><h1>Scorecard</h1></div><p class="small">No points, no streaks. Each desk and seat keeps its own history in this browser.</p>${DESK_ORDER.filter(d => DESKS[d]).map(d => card(d, "analyst") + card(d, "conceal")).join("")}`;
 };
-const GAP_TAGS = { doc: "Document decision", docreason: "Missing document reason", fields: "Field comparison", fig: "Recorded figures", occ: "Occupation fit", hit: "Screening disposition", hitreason: "Screening reason without identifiers", factor: "Risk factor pick", band: "Band", override: "Override reason", dec: "Decision", rdd: "Reduced due diligence rule", req: "Documents requested", reason: "Decision reason", single: "Deciding on one fact", note: "Case note", task: "Task marked Done without the work", screen: "Screening not run", esc: "Senior review step", escnote: "Handover note", own: "Ownership: person not found", ownpct: "Ownership: share worked out", ownbasis: "Ownership: basis for being an owner", corp: "Ownership: company that holds shares" };
+const GAP_TAGS = { doc: "Document decision", docreason: "Missing document reason", fields: "Field comparison", fig: "Recorded figures", occ: "Occupation fit", hit: "Screening disposition", hitreason: "Screening reason without identifiers", factor: "Risk factor pick", band: "Band", override: "Override reason", dec: "Decision", rdd: "Reduced due diligence rule", req: "Documents requested", reason: "Decision reason", single: "Deciding on one fact", note: "Case note", task: "Task marked Done without the work", screen: "Screening not run", esc: "Senior review step", escnote: "Handover note", own: "Ownership: person not found", ownpct: "Ownership: share worked out", ownbasis: "Ownership: basis for being an owner", corp: "Ownership: company that holds shares", trig: "EDD trigger", pep: "PEP link", evdoc: "Evidence: document linked to the claim", evres: "Evidence: what the document shows", evamt: "Evidence: amount supported", apnote: "Approval note" };
 
 /* ----- settings ----- */
 VIEWS.settings = function () {
@@ -398,7 +401,7 @@ document.addEventListener("input", ev => {
   if (e.id === "hb-q") { S.hb.q = e.value; hbSearchRefresh(); return; }
   if (!e.dataset || !e.dataset.bind) return; const w = curW(); if (!w || w.done) return;
   if (e.type === "radio" || e.type === "checkbox" || e.tagName === "SELECT") return;
-  setPath(w, e.dataset.bind, e.value); if (e.dataset.bind.startsWith("fig.")) log("Recorded " + (curD().figLabels[e.dataset.bind.split(".")[1]] || "a figure")); else if (/^own\..*\.pct$/.test(e.dataset.bind)) log("Recorded a share percentage on the Ownership tab");
+  setPath(w, e.dataset.bind, e.value); if (e.dataset.bind.startsWith("fig.")) log("Recorded " + (curD().figLabels[e.dataset.bind.split(".")[1]] || "a figure")); else if (/^own\..*\.pct$/.test(e.dataset.bind)) log("Recorded a share percentage on the Ownership tab"); else if (/^ev\..*\.amt$/.test(e.dataset.bind)) log("Recorded the amount a document supports on the Evidence tab");
   refreshDock(); scheduleSave();
 });
 document.addEventListener("change", ev => {

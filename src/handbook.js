@@ -47,8 +47,9 @@ function hbResultsHtml() {
 function hbSearchRefresh() { const e = $("#hb-res-wrap"); if (e) e.innerHTML = hbResultsHtml(); }
 function termsIndex() {
   const all = []; HB.forEach(ch => (ch.secs || []).forEach(s => s.b.forEach(b => { if (b.t === "terms") b.items.forEach(i => all.push({ t: i[0], d: i[1], ch })); })));
-  all.sort((a, b) => a.t.localeCompare(b.t));
-  return `<h2>Index of terms</h2><p class="small">${GLOSS} The full glossary (Ch 8) arrives in milestone 4.</p><dl class="terms">${all.map(x => `<dt>${esc(x.t)} <button class="linkbtn" style="min-height:32px;font-weight:500" data-act="hb-open" data-ch="${x.ch.id}" data-sec="${x.ch.id}-terms">Ch ${x.ch.n}</button></dt><dd>${esc(x.d)}</dd>`).join("")}</dl>`;
+  const seen = {}, uniq = all.filter(x => { const k = x.t.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; });
+  all.length = 0; uniq.forEach(x => all.push(x)); all.sort((a, b) => a.t.localeCompare(b.t));
+  return `<h2>Index of terms</h2><p class="small">${GLOSS} Chapter 8 holds the full glossary.</p><dl class="terms">${all.map(x => `<dt>${esc(x.t)} <button class="linkbtn" style="min-height:32px;font-weight:500" data-act="hb-open" data-ch="${x.ch.id}" data-sec="${x.ch.id}-terms">Ch ${x.ch.n}</button></dt><dd>${esc(x.d)}</dd>`).join("")}</dl>`;
 }
 VIEWS.handbook = function () {
   const cur = S.hb.ch, ch = HB.find(c => c.id === cur), back = S.hb.from === "case" ? ["case", "Back to the case"] : S.hb.from === "result" ? ["result", "Back to the result"] : null;

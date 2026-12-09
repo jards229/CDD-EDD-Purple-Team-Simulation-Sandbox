@@ -105,19 +105,22 @@ function jReqs(J, w, T, D, when, sec) {
   if (w.req.r_selfletter) J.gap("req-self", "Customer's own note requested", "A document from an independent source", "You ticked the customer's own note", "Desk rule: the customer's own note does not settle a difference between documents.", sec);
 }
 /* senior review step: the analyst recommends, a scripted senior analyst answers */
-function jEsc(J, c, w, T) {
-  const exp = !!T.esc, got = w.esc || "", note = (w.escNote || "").trim(), expTxt = exp ? "Send to a senior analyst with your recommendation" : "Handle at analyst level";
-  const whyExp = "A confirmed list match, a PEP link or an altered document is not settled by the analyst alone. The analyst recommends and a senior analyst decides.";
-  const next = T.outcome === "edd" ? "The file moves to the EDD queue for a senior-approved enhanced file." : "The file goes to compliance. Do not tell the customer why.";
+function jEsc(J, c, w, T, o) {
+  o = o || {};
+  const exp = !!T.esc, got = w.esc || "", note = (w.escNote || "").trim(), expTxt = exp ? (o.yes || "Send to a senior analyst with your recommendation") : (o.no || "Handle at analyst level");
+  const whyExp = o.whyExp || "A confirmed list match, a PEP link or an altered document is not settled by the analyst alone. The analyst recommends and a senior analyst decides.";
+  const next = o.next || (T.outcome === "edd" ? "The file moves to the EDD queue for a senior-approved enhanced file." : "The file goes to compliance. Do not tell the customer why.");
+  const whyNot = o.whyNot || "Nothing in this file meets the senior review rule. Sending up what you can settle yourself slows the queue and hides the real escalations.";
+  const who = o.who || "Senior analyst";
   let noteOk = false;
-  if (!got) { J.gap("esc", "Senior review step", expTxt, "Not chosen", exp ? whyExp : "Nothing in this file meets the senior review rule. Choose the step so the file shows you considered it.", "ch0-escalate"); J.review = "No senior review step was chosen, so nothing was sent."; }
-  else if (exp && got !== "yes") { J.gap("esc", "Senior review step", expTxt, "Kept at analyst level", whyExp, "ch0-escalate"); J.review = "No senior review took place. This file meets the senior review rule, so a decision at analyst level is not final."; }
-  else if (!exp && got === "yes") { J.gap("esc", "Senior review step", expTxt, "Sent to a senior analyst", "Nothing in this file meets the senior review rule. Sending up what you can settle yourself slows the queue and hides the real escalations.", "ch0-escalate"); J.review = "Senior analyst (scripted): returned without action. Nothing here meets the senior review rule. Settle it at your level."; }
-  else J.ST.push(exp ? "You sent the file for senior review, as the desk rule requires." : "You kept the file at analyst level, as the desk rule allows.");
+  if (!got) { J.gap("esc", o.step || "Senior review step", expTxt, "Not chosen", exp ? whyExp : (o.whyNone || "Nothing in this file meets the senior review rule. Choose the step so the file shows you considered it."), "ch0-escalate"); J.review = "No senior review step was chosen, so nothing was sent."; }
+  else if (exp && got !== "yes") { J.gap("esc", o.step || "Senior review step", expTxt, o.keptTxt || "Kept at analyst level", whyExp, "ch0-escalate"); J.review = o.noReview || "No senior review took place. This file meets the senior review rule, so a decision at analyst level is not final."; }
+  else if (!exp && got === "yes") { J.gap("esc", o.step || "Senior review step", expTxt, o.sentTxt || "Sent to a senior analyst", whyNot, "ch0-escalate"); J.review = who + " (scripted): returned without action. " + (o.returnNot || "Nothing here meets the senior review rule. Settle it at your level."); }
+  else J.ST.push(exp ? (o.okYes || "You sent the file for senior review, as the desk rule requires.") : (o.okNo || "You kept the file at analyst level, as the desk rule allows."));
   if (got === "yes") {
     noteOk = note.length >= 30 && !GENERIC_RE.test(note) && FACT_RE.test(note);
-    if (!noteOk) { J.gap("escnote", "Handover note to the senior analyst", "A note that names the fact, the record that shows it and your recommendation", note ? `"${note}"` : "Empty", "The senior analyst reads only this note first. A note with no fact and no record gets the file returned.", "ch0-escalate"); if (exp) J.review = "Senior analyst (scripted): returned. I cannot act on this note. It does not name the record that shows the problem. Add the fact, the record and your recommendation."; }
-    else { J.ST.push("Your handover note names a fact or record."); if (exp) J.review = "Senior analyst (scripted): received. Your note names the record. Agreed that the file needs senior action. " + next; }
+    if (!noteOk) { J.gap("escnote", o.noteName || "Handover note to the senior analyst", "A note that names the fact, the record that shows it and your recommendation", note ? `"${note}"` : "Empty", "The senior analyst reads only this note first. A note with no fact and no record gets the file returned.", "ch0-escalate"); if (exp) J.review = who + " (scripted): returned. I cannot act on this note. It does not name the record that shows the problem. Add the fact, the record and your recommendation."; }
+    else { J.ST.push("Your handover note names a fact or record."); if (exp) J.review = who + " (scripted): received. Your note names the record. " + (o.agree || "Agreed that the file needs senior action. ") + next; }
   }
 }
 /* reason, single-fact check and case note */
@@ -134,8 +137,9 @@ function jReasonNote(J, w, singleSec) {
 function jTasks(J, c, w, D) {
   return D.tasks.map(t => { const ev = D.evidence(t.id, c, w), m = w.tasks[t.id] || "not", flag = m === "done" && !ev; if (flag) J.gap("task-" + t.id, "Task: " + t.name, "Done only after the work is recorded", "Marked Done with no work recorded", "A task marked Done without evidence in the file is treated as not done.", "ch0-flow"); return { name: t.name, marked: stName(m), note: ev ? "Work recorded for this task." : "No work recorded for this task.", flag }; });
 }
-function escPanel(c, w) {
-  return `<h3>Senior review</h3><p class="small">${esc(ESC_RULE)}</p>${radios("esc", w, [["no", "Handle at analyst level"], ["yes", "Send to a senior analyst with my recommendation"]])}${w.esc === "yes" ? `<label for="${bid("escNote")}">Handover note to the senior analyst (type it yourself)</label>${ta("escNote", w, "What I found, which record shows it, what I recommend", 4)}` : ""}`;
+function escPanel(c, w, o) {
+  o = o || {};
+  return `<h3>${esc(o.head || "Senior review")}</h3><p class="small">${esc(o.rule || ESC_RULE)}</p>${radios("esc", w, [["no", o.no || "Handle at analyst level"], ["yes", o.yes || "Send to a senior analyst with my recommendation"]])}${w.esc === "yes" ? `<label for="${bid("escNote")}">${esc(o.noteLabel || "Handover note to the senior analyst (type it yourself)")}</label>${ta("escNote", w, o.ph || "What I found, which record shows it, what I recommend", o.rows || 4)}` : ""}`;
 }
 function escTodo(w, t) { if (!w.esc) t.push("Senior review step not chosen"); else if (w.esc === "yes" && !(w.escNote || "").trim()) t.push("Handover note to the senior analyst not typed"); }
 function jDone(J, T, extra) { return Object.assign({ strong: J.ST, gaps: J.G, rows: J.rows, auditNotes: J.N, truthText: T.text, review: J.review }, extra || {}); }

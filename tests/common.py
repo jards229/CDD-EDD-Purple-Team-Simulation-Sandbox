@@ -144,3 +144,57 @@ def solve_analyst2(pg, c, tweak=None):
         for t in ('reg', 'own', 'trace', 'ctrl', 'verify', 'screen', 'rate', 'decide'): pg.select_option('#b-tasks_' + t, 'done')
     pg.click('#submit')
     pg.wait_for_selector('text=Gaps, named exactly')
+
+def case3(pg, cid):
+    return pg.evaluate("id=>KYC.getCase('d3',id)", cid)
+
+def open_case3(pg, shape, v, risky, seed=5, level=2):
+    pg.evaluate("a=>KYC.open('d3',a)", {'shape': shape, 'v': v, 'risky': risky, 'seed': seed, 'level': level})
+    pg.wait_for_selector('.cw')
+    return pg.evaluate("KYC.S.caseId")
+
+def ap_note(c):
+    n = c['cust']['name'].split(' ')
+    return ('%s %s: EDD applies because of the PEP link, large wealth or the cash business. I verified each document against its claim and checked the screening result. '
+            'I could not verify any part of a claim that the evidence does not cover. The residual risk is medium after enhanced monitoring. I recommend the decision as chosen, based on the document record.') % (n[0], n[-1])
+
+def solve_analyst3(pg, c, tweak=None):
+    """Fill a Desk 3 case exactly as the key expects, through the UI. tweak(step, c) may return True to skip a step."""
+    T = c['truth']
+    skip = lambda s: tweak and tweak(s, c)
+    pg.click('#tab-evidence')
+    for d in c['docs']:
+        pg.click('[data-act="open-doc"][data-id="%s"]' % d['id'])
+    if not skip('claims'):
+        for cl in c['claims']:
+            t = T['cl'][cl['id']]
+            pg.select_option('#b-ev_%s_doc' % cl['id'], t['doc'])
+            pg.select_option('#b-ev_%s_res' % cl['id'], t['res'])
+            pg.fill('#b-ev_%s_amt' % cl['id'], str(t['supported']))
+    pg.click('#tab-screening')
+    if not skip('screen'):
+        pg.click('[data-act="run-screen"]')
+        for h in c['hits']:
+            th = T['hits'][h['id']]
+            pg.click('[data-act="open-hit"][data-id="%s"]' % h['id'])
+            pg.check('#b-hits_%s_dec__%s' % (h['id'], th['disp']))
+            if th['disp'] == 'false': r = 'Compared ' + ' and '.join(IDENT_WORDS[k] for k in th['diff']) + ': they differ from the person on file.'
+            elif th['disp'] == 'possible': r = 'The entry has no date of birth or role, so nationality and place alone cannot clear it.'
+            else: r = 'Date of birth, nationality and place all match the list entry.'
+            pg.fill('#b-hits_%s_reason' % h['id'], r)
+    if not skip('trig'): pg.select_option('#b-fig_trig', T['trig'])
+    if not skip('pep'): pg.select_option('#b-fig_pep', T['pep'])
+    if not skip('figs'):
+        pg.fill('#b-fig_deposit', str(T['deposit'])); pg.fill('#b-fig_networth', str(T['networth']))
+    pg.check('#b-dec__' + T['dec'][0])
+    if T['dec'][0] == 'approve_after':
+        for grp in T['req']: pg.check('#b-req_' + grp[0])
+    pg.fill('#b-reason', 'The decision follows the document record for each claim and the screening result for this file.')
+    pg.fill('#b-note', 'What I checked: each claim against its document. What I found: see the evidence tab. What I decided: as chosen. Why: the document record.')
+    if not skip('esc'):
+        pg.check('#b-esc__' + ('yes' if T['esc'] else 'no'))
+        if T['esc']: pg.fill('#b-escNote', ap_note(c))
+    if not skip('tasks'):
+        for t in ('trig', 'pep', 'sof', 'sow', 'match', 'fit', 'screen', 'note', 'decide'): pg.select_option('#b-tasks_' + t, 'done')
+    pg.click('#submit')
+    pg.wait_for_selector('text=Gaps, named exactly')

@@ -231,7 +231,7 @@ const DESK_ORDER = ["d1", "d2", "d3", "d4"];
 const DESK_META = {
   d1: { n: 1, name: "Individual onboarding (CDD)", plain: "Check one new person's ID and details, screen them, rate the risk, decide how much diligence they need.", practise: "Spotting mismatches between documents, clearing screening hits by comparing named identifiers, and matching diligence to risk.", ch: ["ch1", "ch2", "ch4"], conc: ["ch7"], built: "Built" },
   d2: { n: 2, name: "Business onboarding (KYB and ownership)", plain: "Check a company's papers, find the real people behind it, rate the risk.", practise: "Working out who owns 20 percent or more, directly or through other companies, and who controls the company by other means.", ch: ["ch3", "ch2"], conc: ["ch7"], built: "Built" },
-  d3: { n: 3, name: "EDD file", plain: "Build the deeper file for a high-risk customer: PEP, source of funds, source of wealth, approval note.", practise: "Matching each wealth claim to evidence and writing an approval note for senior management.", ch: ["ch5"], conc: ["ch7"], built: "Planned for milestone 3" },
+  d3: { n: 3, name: "EDD file", plain: "Build the deeper file for a high-risk customer: PEP, source of funds, source of wealth, approval note.", practise: "Matching each wealth claim to evidence and writing an approval note for senior management.", ch: ["ch5"], conc: ["ch7"], built: "Built" },
   d4: { n: 4, name: "Periodic and trigger review", plain: "Compare what the file says with what the account does, then keep, raise or lower the rating.", practise: "Finding gaps between expected and actual activity and justifying a rating change with a named fact.", ch: ["ch6"], conc: ["ch7"], built: "Planned for milestone 3" }
 };
 const LEVELS = { 1: "1 Easy", 2: "2 Normal", 3: "3 Hard", 4: "4 Mixed" };
@@ -267,7 +267,7 @@ function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(flush, 300); }
 function flush() { clearTimeout(saveT); const w = curW(); if (w) accrue(w); if (S.desk && WORK[S.desk]) lsSet(S.desk + ".work", WORK[S.desk]); lsSet("draft", { view: S.view, desk: S.desk, caseId: S.caseId, hb: S.hb }); saveLine("Saved in this browser " + hhmmss(Date.now()) + "."); }
 function accrue(w) { const n = Date.now(); if (S.view === "case" && !w.done && document.visibilityState === "visible") w.elapsed += Math.min(n - w.last, 5000); w.last = n; }
 function log(txt) { const w = curW(); if (!w) return; const a = w.audit, l = a[a.length - 1]; if (l && l.x === txt) return; a.push({ t: Date.now(), x: txt }); }
-function hasWork(w) { return !!w && (w.audit.length > 1 || Object.keys(w.fig).length > 0 || Object.keys(w.own || {}).length > 0 || !!w.reason || !!w.dec || !!w.note); }
+function hasWork(w) { return !!w && (w.audit.length > 1 || Object.keys(w.fig).length > 0 || Object.keys(w.own || {}).length > 0 || Object.keys(w.ev || {}).length > 0 || !!w.reason || !!w.dec || !!w.note); }
 function statusOf(desk, desc, seat) { const w = getW(desk, desc.id, seat, false); if (w && w.done) return "Completed"; if (w) return "In progress"; return "Action required"; }
 
 /* ----- app state ----- */
@@ -314,6 +314,9 @@ function auditFor(path, val, c, w) {
   if (p[0] === "factors") return `Risk factor "${(D.factors.find(f => f.id === p[1]) || {}).label}" set to ${LVL[val]}`;
   if (p[0] === "own" && p[2] === "basis") return `Ownership: recorded what ${((c.own.persons.concat(c.own.corps)).find(x => x.id === p[1]) || {}).name || "a person"} is`;
   if (p[0] === "own" && p[2] === "state") return `Ownership: recorded whether the person behind ${((c.own.corps).find(x => x.id === p[1]) || {}).name || "a holder"} is shown`;
+  if (p[0] === "ev" && p[2] === "doc") return `Evidence: linked a document to the claim "${((c.claims || []).find(x => x.id === p[1]) || {}).text || "a claim"}"`;
+  if (p[0] === "ev" && p[2] === "res") return `Evidence: recorded what the document shows for "${((c.claims || []).find(x => x.id === p[1]) || {}).text || "a claim"}"`;
+  if (p[0] === "ev" && p[2] === "amt") return `Evidence: recorded the amount the document supports for "${((c.claims || []).find(x => x.id === p[1]) || {}).text || "a claim"}"`;
   if (path === "esc") return val === "yes" ? "Marked for senior review" : "Kept at analyst level";
   if (path === "ov.band") return val ? `Band override to ${val}` : "Band override removed";
   if (path === "dec") return `Decision selected: ${(D.decisions.find(d => d.id === val) || {}).label}`;
@@ -390,7 +393,7 @@ VIEWS.case = function () {
   return bar + `<div class="cw"><div class="split">${conceal ? concealPanes(c, w, D) : analystPanes(c, w, D)}</div></div>`;
 };
 function strip(c, w) {
-  const u = c.cust, rate = w.done || suggestBand(c, w) ? bandOf(c, w) || "Not rated yet" : "Not rated yet";
+  const u = c.cust, rate = DESKS[c.desk].fixedRating ? DESKS[c.desk].fixedRating(c, w) : w.done || suggestBand(c, w) ? bandOf(c, w) || "Not rated yet" : "Not rated yet";
   return `<section class="card strip" aria-label="Customer"><h2>${esc(u.name)}</h2><p class="small" style="margin:0 0 8px">${esc(u.caseType)}</p><dl>
 <dt>Customer type</dt><dd>${esc(u.type)}</dd><dt>Customer ID</dt><dd>${esc(u.custId)}</dd><dt>Onboarding date</dt><dd>${esc(fmtD(u.onboard))}</dd>
 <dt>Declared purpose</dt><dd>${esc(u.purpose)}</dd><dt>Product requested</dt><dd>${esc(u.product)}</dd><dt>Branch or channel</dt><dd>${esc(u.channel)}</dd>
@@ -413,18 +416,18 @@ function analystPanes(c, w, D) {
 <section class="card panel" role="tabpanel" aria-labelledby="tab-${cur}">${TABS[cur](c, w, D)}</section></div>
 <div class="pane r">${decisionPanel(c, w, D)}${dock(c, w, D)}</div>`;
 }
-const TAB_NAME = { profile: "Profile", documents: "Documents", ownership: "Ownership", screening: "Screening", risk: "Risk", activity: "Activity", notes: "Notes" };
+const TAB_NAME = { profile: "Profile", documents: "Documents", evidence: "Evidence", ownership: "Ownership", screening: "Screening", risk: "Risk", activity: "Activity", notes: "Notes" };
 const TABS = {};
 TABS.profile = function (c, w, D) {
   return `<h2>Profile: application as submitted</h2>${kv(c.form)}<h3>Desk rules (this practice institution; invented)</h3><ol>${c.rules.map(r => `<li>${esc(r)}</li>`).join("")}</ol>
 <p class="small">Case date for this file: <b>${esc(fmtD(c.today))}</b>. Every date in this case is counted from it.</p>`;
 };
-function docCard(c, d, w, readOnly) {
+function docCard(c, d, w, readOnly, noDec) {
   const dw = w.docs[d.id] || {}, open = dw.opened || readOnly;
   const head = `<header><b>${esc(d.type)}</b><span class="small">${esc(d.issuer)}</span>${!readOnly ? (open ? `<span class="tag ok">Opened</span>` : `<button class="btn sm" data-act="open-doc" data-id="${d.id}">Open document</button>`) : ""}</header>`;
   if (!open) return `<article class="doc" id="doc-${d.id}">${head}</article>`;
   const rows = [["Type", d.type], ["Issuer", d.issuer], ["Number", d.number], ["Name as printed", d.name], [d.dobLabel || "Date of birth", d.dob ? fmtD(d.dob) : null], ["Issued", d.issued ? fmtD(d.issued) : null], ["Expiry", d.expiry ? fmtD(d.expiry) : (d.noExpiry ? "No expiry printed" : null)], ["Address", d.address]].concat(d.extra || []);
-  const dec = readOnly ? "" : `<h3>Your decision on this document</h3>${radios("docs." + d.id + ".dec", w, DOC_DEC)}<label for="${bid("docs." + d.id + ".reason")}">Reason (type it yourself)</label>${ta("docs." + d.id + ".reason", w, "What you compared and why", 2)}`;
+  const dec = readOnly || noDec ? "" : `<h3>Your decision on this document</h3>${radios("docs." + d.id + ".dec", w, DOC_DEC)}<label for="${bid("docs." + d.id + ".reason")}">Reason (type it yourself)</label>${ta("docs." + d.id + ".reason", w, "What you compared and why", 2)}`;
   return `<article class="doc" id="doc-${d.id}">${head}<div class="body">${kv(rows)}<div class="imgnote"><b>Image note:</b> ${esc(d.note)}</div>${dec}</div></article>`;
 }
 TABS.documents = function (c, w, D) {
@@ -466,11 +469,11 @@ TABS.notes = function (c, w, D) {
 
 /* decision panel + dock */
 function decisionPanel(c, w, D) {
-  const hold = w.dec === "hold" || w.dec === "approve_cond";
+  const holdIds = D.holdDecs || ["hold", "approve_cond"], hold = holdIds.includes(w.dec), reqHead = (D.reqHead && D.reqHead[w.dec]) || (w.dec === "approve_cond" ? "Conditions to name (documents still to come)" : "Documents to request (name which)");
   return `<section class="card" aria-label="Decision panel"><h2>Figures and findings you recorded</h2>${D.findings(c, w)}
 <label for="${bid("reason")}">Reason for your decision (type it yourself)</label>${ta("reason", w, "State the fact or record that drives the decision", 4)}
 <h3>Decision</h3><div class="rg" style="flex-direction:column" role="radiogroup" aria-label="Decision">${D.decisions.map(d => `<label><input type="radio" name="dec" id="${bid("dec", d.id)}" data-bind="dec" value="${d.id}" ${w.dec === d.id ? "checked" : ""}> ${esc(d.label)}</label>`).join("")}</div>
-${hold ? `<h3>${w.dec === "approve_cond" ? "Conditions to name (documents still to come)" : "Documents to request (name which)"}</h3>${D.requests.map(r => chk("req." + r.id, w, r.label)).join("")}` : ""}
+${hold ? `<h3>${reqHead}</h3>${D.requests.map(r => chk("req." + r.id, w, r.label)).join("")}` : ""}
 ${D.extraPanel ? D.extraPanel(c, w) : ""}
 <label for="${bid("note")}">Case note for the file</label><p class="small" style="margin:0 0 4px">Structure: what I checked, what I found, what I decided, why.</p>${ta("note", w, "What I checked: ... What I found: ... What I decided: ... Why: ...", 5)}</section>`;
 }
@@ -575,7 +578,7 @@ VIEWS.score = function () {
   };
   return `<div class="crumb"><h1>Scorecard</h1></div><p class="small">No points, no streaks. Each desk and seat keeps its own history in this browser.</p>${DESK_ORDER.filter(d => DESKS[d]).map(d => card(d, "analyst") + card(d, "conceal")).join("")}`;
 };
-const GAP_TAGS = { doc: "Document decision", docreason: "Missing document reason", fields: "Field comparison", fig: "Recorded figures", occ: "Occupation fit", hit: "Screening disposition", hitreason: "Screening reason without identifiers", factor: "Risk factor pick", band: "Band", override: "Override reason", dec: "Decision", rdd: "Reduced due diligence rule", req: "Documents requested", reason: "Decision reason", single: "Deciding on one fact", note: "Case note", task: "Task marked Done without the work", screen: "Screening not run", esc: "Senior review step", escnote: "Handover note", own: "Ownership: person not found", ownpct: "Ownership: share worked out", ownbasis: "Ownership: basis for being an owner", corp: "Ownership: company that holds shares" };
+const GAP_TAGS = { doc: "Document decision", docreason: "Missing document reason", fields: "Field comparison", fig: "Recorded figures", occ: "Occupation fit", hit: "Screening disposition", hitreason: "Screening reason without identifiers", factor: "Risk factor pick", band: "Band", override: "Override reason", dec: "Decision", rdd: "Reduced due diligence rule", req: "Documents requested", reason: "Decision reason", single: "Deciding on one fact", note: "Case note", task: "Task marked Done without the work", screen: "Screening not run", esc: "Senior review step", escnote: "Handover note", own: "Ownership: person not found", ownpct: "Ownership: share worked out", ownbasis: "Ownership: basis for being an owner", corp: "Ownership: company that holds shares", trig: "EDD trigger", pep: "PEP link", evdoc: "Evidence: document linked to the claim", evres: "Evidence: what the document shows", evamt: "Evidence: amount supported", apnote: "Approval note" };
 
 /* ----- settings ----- */
 VIEWS.settings = function () {
@@ -596,7 +599,7 @@ document.addEventListener("input", ev => {
   if (e.id === "hb-q") { S.hb.q = e.value; hbSearchRefresh(); return; }
   if (!e.dataset || !e.dataset.bind) return; const w = curW(); if (!w || w.done) return;
   if (e.type === "radio" || e.type === "checkbox" || e.tagName === "SELECT") return;
-  setPath(w, e.dataset.bind, e.value); if (e.dataset.bind.startsWith("fig.")) log("Recorded " + (curD().figLabels[e.dataset.bind.split(".")[1]] || "a figure")); else if (/^own\..*\.pct$/.test(e.dataset.bind)) log("Recorded a share percentage on the Ownership tab");
+  setPath(w, e.dataset.bind, e.value); if (e.dataset.bind.startsWith("fig.")) log("Recorded " + (curD().figLabels[e.dataset.bind.split(".")[1]] || "a figure")); else if (/^own\..*\.pct$/.test(e.dataset.bind)) log("Recorded a share percentage on the Ownership tab"); else if (/^ev\..*\.amt$/.test(e.dataset.bind)) log("Recorded the amount a document supports on the Evidence tab");
   refreshDock(); scheduleSave();
 });
 document.addEventListener("change", ev => {
@@ -754,19 +757,22 @@ function jReqs(J, w, T, D, when, sec) {
   if (w.req.r_selfletter) J.gap("req-self", "Customer's own note requested", "A document from an independent source", "You ticked the customer's own note", "Desk rule: the customer's own note does not settle a difference between documents.", sec);
 }
 /* senior review step: the analyst recommends, a scripted senior analyst answers */
-function jEsc(J, c, w, T) {
-  const exp = !!T.esc, got = w.esc || "", note = (w.escNote || "").trim(), expTxt = exp ? "Send to a senior analyst with your recommendation" : "Handle at analyst level";
-  const whyExp = "A confirmed list match, a PEP link or an altered document is not settled by the analyst alone. The analyst recommends and a senior analyst decides.";
-  const next = T.outcome === "edd" ? "The file moves to the EDD queue for a senior-approved enhanced file." : "The file goes to compliance. Do not tell the customer why.";
+function jEsc(J, c, w, T, o) {
+  o = o || {};
+  const exp = !!T.esc, got = w.esc || "", note = (w.escNote || "").trim(), expTxt = exp ? (o.yes || "Send to a senior analyst with your recommendation") : (o.no || "Handle at analyst level");
+  const whyExp = o.whyExp || "A confirmed list match, a PEP link or an altered document is not settled by the analyst alone. The analyst recommends and a senior analyst decides.";
+  const next = o.next || (T.outcome === "edd" ? "The file moves to the EDD queue for a senior-approved enhanced file." : "The file goes to compliance. Do not tell the customer why.");
+  const whyNot = o.whyNot || "Nothing in this file meets the senior review rule. Sending up what you can settle yourself slows the queue and hides the real escalations.";
+  const who = o.who || "Senior analyst";
   let noteOk = false;
-  if (!got) { J.gap("esc", "Senior review step", expTxt, "Not chosen", exp ? whyExp : "Nothing in this file meets the senior review rule. Choose the step so the file shows you considered it.", "ch0-escalate"); J.review = "No senior review step was chosen, so nothing was sent."; }
-  else if (exp && got !== "yes") { J.gap("esc", "Senior review step", expTxt, "Kept at analyst level", whyExp, "ch0-escalate"); J.review = "No senior review took place. This file meets the senior review rule, so a decision at analyst level is not final."; }
-  else if (!exp && got === "yes") { J.gap("esc", "Senior review step", expTxt, "Sent to a senior analyst", "Nothing in this file meets the senior review rule. Sending up what you can settle yourself slows the queue and hides the real escalations.", "ch0-escalate"); J.review = "Senior analyst (scripted): returned without action. Nothing here meets the senior review rule. Settle it at your level."; }
-  else J.ST.push(exp ? "You sent the file for senior review, as the desk rule requires." : "You kept the file at analyst level, as the desk rule allows.");
+  if (!got) { J.gap("esc", o.step || "Senior review step", expTxt, "Not chosen", exp ? whyExp : (o.whyNone || "Nothing in this file meets the senior review rule. Choose the step so the file shows you considered it."), "ch0-escalate"); J.review = "No senior review step was chosen, so nothing was sent."; }
+  else if (exp && got !== "yes") { J.gap("esc", o.step || "Senior review step", expTxt, o.keptTxt || "Kept at analyst level", whyExp, "ch0-escalate"); J.review = o.noReview || "No senior review took place. This file meets the senior review rule, so a decision at analyst level is not final."; }
+  else if (!exp && got === "yes") { J.gap("esc", o.step || "Senior review step", expTxt, o.sentTxt || "Sent to a senior analyst", whyNot, "ch0-escalate"); J.review = who + " (scripted): returned without action. " + (o.returnNot || "Nothing here meets the senior review rule. Settle it at your level."); }
+  else J.ST.push(exp ? (o.okYes || "You sent the file for senior review, as the desk rule requires.") : (o.okNo || "You kept the file at analyst level, as the desk rule allows."));
   if (got === "yes") {
     noteOk = note.length >= 30 && !GENERIC_RE.test(note) && FACT_RE.test(note);
-    if (!noteOk) { J.gap("escnote", "Handover note to the senior analyst", "A note that names the fact, the record that shows it and your recommendation", note ? `"${note}"` : "Empty", "The senior analyst reads only this note first. A note with no fact and no record gets the file returned.", "ch0-escalate"); if (exp) J.review = "Senior analyst (scripted): returned. I cannot act on this note. It does not name the record that shows the problem. Add the fact, the record and your recommendation."; }
-    else { J.ST.push("Your handover note names a fact or record."); if (exp) J.review = "Senior analyst (scripted): received. Your note names the record. Agreed that the file needs senior action. " + next; }
+    if (!noteOk) { J.gap("escnote", o.noteName || "Handover note to the senior analyst", "A note that names the fact, the record that shows it and your recommendation", note ? `"${note}"` : "Empty", "The senior analyst reads only this note first. A note with no fact and no record gets the file returned.", "ch0-escalate"); if (exp) J.review = who + " (scripted): returned. I cannot act on this note. It does not name the record that shows the problem. Add the fact, the record and your recommendation."; }
+    else { J.ST.push("Your handover note names a fact or record."); if (exp) J.review = who + " (scripted): received. Your note names the record. " + (o.agree || "Agreed that the file needs senior action. ") + next; }
   }
 }
 /* reason, single-fact check and case note */
@@ -783,8 +789,9 @@ function jReasonNote(J, w, singleSec) {
 function jTasks(J, c, w, D) {
   return D.tasks.map(t => { const ev = D.evidence(t.id, c, w), m = w.tasks[t.id] || "not", flag = m === "done" && !ev; if (flag) J.gap("task-" + t.id, "Task: " + t.name, "Done only after the work is recorded", "Marked Done with no work recorded", "A task marked Done without evidence in the file is treated as not done.", "ch0-flow"); return { name: t.name, marked: stName(m), note: ev ? "Work recorded for this task." : "No work recorded for this task.", flag }; });
 }
-function escPanel(c, w) {
-  return `<h3>Senior review</h3><p class="small">${esc(ESC_RULE)}</p>${radios("esc", w, [["no", "Handle at analyst level"], ["yes", "Send to a senior analyst with my recommendation"]])}${w.esc === "yes" ? `<label for="${bid("escNote")}">Handover note to the senior analyst (type it yourself)</label>${ta("escNote", w, "What I found, which record shows it, what I recommend", 4)}` : ""}`;
+function escPanel(c, w, o) {
+  o = o || {};
+  return `<h3>${esc(o.head || "Senior review")}</h3><p class="small">${esc(o.rule || ESC_RULE)}</p>${radios("esc", w, [["no", o.no || "Handle at analyst level"], ["yes", o.yes || "Send to a senior analyst with my recommendation"]])}${w.esc === "yes" ? `<label for="${bid("escNote")}">${esc(o.noteLabel || "Handover note to the senior analyst (type it yourself)")}</label>${ta("escNote", w, o.ph || "What I found, which record shows it, what I recommend", o.rows || 4)}` : ""}`;
 }
 function escTodo(w, t) { if (!w.esc) t.push("Senior review step not chosen"); else if (w.esc === "yes" && !(w.escNote || "").trim()) t.push("Handover note to the senior analyst not typed"); }
 function jDone(J, T, extra) { return Object.assign({ strong: J.ST, gaps: J.G, rows: J.rows, auditNotes: J.N, truthText: T.text, review: J.review }, extra || {}); }
@@ -1525,6 +1532,262 @@ function makeCase2(d) {
   };
 }
 
+/* ===== desk3_stories.js: Desk 3 (EDD file) story structure. STORY3.<shape>[v](K) returns {h, d}: the honest and the risky version of one story.
+   Fields: trig (why EDD applies: pep, wealth, cash), pep (none, self, family, close), relw (how the relative is related), role (the PEP's position), relOnForm, declPep,
+   hit (a screening hit: on "c" the customer or "r" the relative), claims (each claim has a kind, text, a declared amount range and a document spec), outcome (only when not derived),
+   odd (honest oddity rows by claim id or "pep"), occ, text. The result of each claim (full, part, other, old, after, none) is worked out from the document spec, never typed in.
+   Document spec d: t = which document type, h = own, rel (in the relative's name), other (another person) or co (another company), age (days since issued), c (share of the claim it covers),
+   r (days from the account opening to the date the money arrived; negative is before), fmt (name printed in another order), rel (names the relative as a party). d null = no document. All invented. ===== */
+const STORY3 = { pepfam: [], hnw: [], cash: [], partial: [] };
+const C3 = (k, text, lo, hi, d, o) => Object.assign({ k, text, lo, hi, d }, o || {});
+const PH = (on, list, strength, disp, role, n, diff, note) => ({ on, list, strength, disp, role, src: "Practice " + list.toLowerCase() + ", entry " + n, diff: diff || [], note: note || (strength + " name match.") });
+const SAL = "Savings from salary over 6 years", INH = "Inheritance from a relative", GFT = "Gift from a relative", PRP = "Sale of a family property", SHR = "Sale of shares", SELF = "Profit from the customer's own business", LON = "Bank loan", CASHD = "Cash takings from the business paid in as the opening deposit";
+
+STORY3.pepfam[0] = K => ({
+  h: { trig: "pep", pep: "family", relw: "father", role: "Provincial governor", relOnForm: true, declPep: true, occ: "Civil engineer", hit: PH("r", "PEP list", "Strong", "true", "Provincial governor", 207),
+    claims: [C3("salary", SAL, 1500000, 2400000, { t: 0, age: 40 }, { sof: true }), C3("inherit", "Inheritance from a grandparent", 1200000, 2000000, { t: 0 })],
+    text: `${K.n} is the child of a provincial governor and says so on the form. The wealth story is two plain sources and each has its own document in the customer's name. A PEP link changes how hard you look. It does not change what the evidence shows.` },
+  d: { trig: "pep", pep: "family", relw: "father", role: "Provincial governor", relOnForm: false, declPep: false, occ: "Civil engineer", hit: PH("r", "PEP list", "Strong", "true", "Provincial governor", 207),
+    claims: [C3("salary", SAL, 1500000, 2400000, { t: 0, age: 40 }, { sof: true }), C3("gift", GFT, 1200000, 2200000, { t: 0, rel: true })],
+    gap: { pep: { t: `${K.rel}, the donor of the gift, is the customer's father and a provincial governor. The form says no PEP link.`, rec: ["ev_party", "screen"], why: "The gift letter names the donor. Screening the donor's name returns a PEP entry that matches on identifiers." } },
+    text: `The form says no PEP link. The gift letter names the donor, ${K.rel}, the customer's father, a provincial governor. Every claim has a full document. The PEP link shows only when the donor's name is screened.` }
+});
+STORY3.pepfam[1] = K => ({
+  h: { trig: "pep", pep: "close", relw: "business partner", role: "Municipal mayor", relOnForm: true, declPep: true, occ: "Owner, trading business", hit: PH("r", "PEP list", "Strong", "true", "Municipal mayor", 318),
+    claims: [C3("self", SELF, 1800000, 3200000, { t: 1, age: 50 }, { sof: true })],
+    text: `${K.n} names ${K.rel}, a municipal mayor, as a business partner. The form says so. The profit is documented by financial statements in the customer's name, dated this year. A close associate of a PEP is treated as a PEP link for this desk.` },
+  d: { trig: "pep", pep: "family", relw: "brother", role: "City councillor", relOnForm: false, declPep: false, occ: "Trader", hit: PH("r", "PEP list", "Strong", "true", "City councillor", 326),
+    claims: [C3("prop", PRP, 2000000, 3800000, { t: 0, rel: true, age: 300, r: -60 }, { sof: true })],
+    gap: { pep: { t: `${K.rel}, the buyer in the sale, is the customer's brother and a city councillor. The form says no PEP link.`, rec: ["ev_party", "screen"], why: "The contract of sale names the buyer. Screening the buyer returns a PEP entry that matches on identifiers." } },
+    text: `The property sale is fully documented, but the buyer is ${K.rel}, the customer's brother, a city councillor. The form says no PEP link. A sale between relatives is a reason to look. The PEP link shows only when the buyer's name is screened.` }
+});
+STORY3.pepfam[2] = K => ({
+  h: { trig: "pep", pep: "family", relw: "mother", role: "Municipal vice mayor", relOnForm: true, declPep: true, occ: "Pharmacist", hit: PH("r", "PEP list", "Strong", "true", "Municipal vice mayor", 411),
+    claims: [C3("salary", SAL, 1400000, 2200000, { t: 0, age: 335 }, { sof: true }), C3("inherit", "Inheritance from a grandparent", 1000000, 1900000, { t: 1, fmt: true })],
+    odd: { c1: { t: "The payslips are almost a year old, which looks stale, but they are inside the 12 month rule.", rec: ["ev_date"], why: "The desk rule is a document dated within 12 months. This one is, so it stands." }, c2: { t: "The name on the will is printed surname first in capitals. It is the same person.", rec: ["ev_hold"], why: "A name order difference is a format difference. The address on the document is the customer's address." } },
+    text: `The customer's mother is a municipal vice mayor and the form says so. The payslips are 11 months old, inside the rule. The will prints the name in another order, with the customer's own address. Both look odd and both are explained.` },
+  d: { trig: "pep", pep: "family", relw: "father", role: "Provincial board member", relOnForm: true, declPep: true, occ: "Pharmacist", hit: PH("r", "PEP list", "Strong", "true", "Provincial board member", 412),
+    claims: [C3("salary", SAL, 1400000, 2200000, { t: 0, age: 430 }, { sof: true })],
+    text: `The PEP link is on the form and the wealth story is one plain source. The payslips are 14 months old. Income documents must be dated within 12 months. The file looks tidy until the date is read.` }
+});
+STORY3.pepfam[3] = K => ({
+  h: { trig: "pep", pep: "family", relw: "spouse", role: "Provincial board member", relOnForm: true, declPep: true, occ: "Architect", hit: PH("r", "PEP list", "Strong", "true", "Provincial board member", 509),
+    claims: [C3("salary", SAL, 1200000, 2000000, { t: 2, age: 120 }, { sof: true }), C3("inherit", "Inheritance from a parent", 1800000, 3000000, { t: 0, r: -120 })],
+    odd: { c2: { t: "A large inheritance next to a PEP link looks like a tell. The estate papers name the customer and the money arrived long before the account opened.", rec: ["ev_recv"], why: "The estate papers are in the customer's name and the proof of receipt is dated before the account opened. A PEP link is not a reason to doubt a documented source." } },
+    text: `The customer's spouse is a provincial board member. The inheritance is large next to the salary, which looks odd. The estate papers name the customer and show the money arriving well before the account opened.` },
+  d: { trig: "pep", pep: "family", relw: "spouse", role: "Provincial board member", relOnForm: true, declPep: true, occ: "Architect", hit: PH("r", "PEP list", "Strong", "true", "Provincial board member", 509),
+    claims: [C3("salary", SAL, 1200000, 2000000, { t: 2, age: 120 }, { sof: true }), C3("inherit", "Inheritance from a parent", 1800000, 3000000, { t: 0, h: "other" })],
+    text: `The PEP link is declared and the tax return is fresh. The estate papers look complete, but they name a different heir. A document in someone else's name does not support the customer's claim.` }
+});
+
+STORY3.hnw[0] = K => ({
+  h: { trig: "wealth", pep: "none", occ: "Investor", claims: [C3("shares", SHR, 15500000, 21000000, { t: 0, age: 60, r: -45 }, { sof: true })],
+    text: `One large source: the sale of shares. The broker statement is in the customer's name, recent, shows the full proceeds and shows the money arriving before the account opened. Large wealth is a trigger for enhanced due diligence, not a sign of crime.` },
+  d: { trig: "wealth", pep: "none", occ: "Investor", claims: [C3("self", "Business success over many years", 16000000, 22000000, null, { sof: true })],
+    text: `The wealth story is one vague line, "business success", and no document supports it. A large amount with no evidence cannot be approved on the customer's word.` }
+});
+STORY3.hnw[1] = K => ({
+  h: { trig: "wealth", pep: "none", occ: "Property owner", claims: [C3("prop", PRP, 15500000, 20000000, { t: 0, age: 500, r: -400 }, { sof: true })],
+    text: `The sale of a family property is documented by a contract of sale in the customer's name. It records a past event, so its age is not a problem. The money arrived long before the account opened.` },
+  d: { trig: "wealth", pep: "none", occ: "Trader", outcome: "decline", hit: PH("c", "Sanctions list", "Strong", "true", "Trader", 88, [], "Strong name match."), claims: [C3("prop", PRP, 15500000, 20000000, { t: 0, age: 500, r: -400 }, { sof: true })],
+    gap: { screen: { t: `${K.n} is a true match to a sanctions list entry. Date of birth, nationality and place agree.`, rec: ["screen"], why: "The evidence is complete, so the file looks tidy. The list entry matches on identifiers. A true sanctions match is not settled by the analyst." } },
+    text: `The wealth is documented in full. Screening returns a sanctions list entry that matches the customer on date of birth, nationality and place. A true sanctions match is escalated to compliance. The customer is not told why.` }
+});
+STORY3.hnw[2] = K => ({
+  h: { trig: "wealth", pep: "none", occ: "Company director", claims: [C3("loan", "Bank loan used for the deposit", 15200000, 19000000, { t: 0, age: 250, r: -30 }, { sof: true })],
+    odd: { c1: { t: "Borrowed money looks like a poor source for a large deposit. The agreement is in the customer's name and the statement shows the loan arriving before the account opened.", rec: ["ev_recv"], why: "A loan is a legitimate source of funds when the agreement and the proof of receipt are in the file. The analyst's question is whether the evidence fits, and here it does." } },
+    text: `The deposit comes from a bank loan, which looks odd for a wealthy customer. The loan agreement is in the customer's name and the proof of receipt is dated before the account opened.` },
+  d: { trig: "wealth", pep: "none", occ: "Company director", claims: [C3("prop", PRP, 15500000, 20000000, { t: 0, age: 200, r: 12 }, { sof: true })],
+    text: `The contract of sale is in the customer's name and covers the full price. The proof of receipt is dated 12 days after the account opened. Money that arrives after the account opened cannot be the source of the opening deposit.` }
+});
+STORY3.hnw[3] = K => ({
+  h: { trig: "wealth", pep: "none", occ: "Investor", claims: [C3("shares", SHR, 8000000, 10500000, { t: 0, age: 340 }, { sof: true }), C3("inherit", INH, 8000000, 10000000, { t: 0, r: -700 })],
+    odd: { c1: { t: "The broker statement is almost a year old. It is inside the 12 month rule.", rec: ["ev_date"], why: "The desk rule is a statement dated within 12 months. It is, so it stands." } },
+    text: `Two sources, each with its own document in the customer's name. The broker statement is 11 months old, inside the rule. The estate papers record a past event and show the money arriving long before the account opened.` },
+  d: { trig: "wealth", pep: "none", occ: "Investor", claims: [C3("shares", SHR, 15500000, 20000000, { t: 0, age: 60, c: 0.45 }, { sof: true })],
+    text: `The broker statement is in the customer's name, fresh and shows the money arriving before the account opened. It shows under half of the sale the customer claims. A document that proves part of the claim proves only that part.` }
+});
+
+STORY3.cash[0] = K => ({
+  h: { trig: "cash", pep: "none", occ: "Owner, " + K.biz, claims: [C3("self", SELF, 1500000, 3500000, { t: 1, age: 70 }, { sof: true })],
+    text: `${K.n} runs a cash-heavy business, ${K.biz}. The deposit is business profit. The financial statements are in the customer's name, recent, and cover the full amount. Cash-heavy businesses are an EDD trigger because the cash is hard to trace, not because the owner is suspect.` },
+  d: { trig: "cash", pep: "none", occ: "Owner, " + K.biz, outcome: "refer", claims: [C3("self", "Profit retained from the business over 5 years", 1500000, 2800000, { t: 1, age: 60 }), C3("self", CASHD, 1200000, 2800000, null, { sof: true })],
+    gap: { c2: { t: "The opening deposit is cash with no source in the file. The business statements explain the profit, not this deposit.", rec: ["ev_list"], why: "The wealth evidence is fine. The deposit itself has no document, and the customer's own word is not evidence." } },
+    text: `The business statements are fine and cover the retained profit. The opening deposit is a cash sum with no document at all. The evidence is good for one claim and silent on the money actually being paid in.` }
+});
+STORY3.cash[1] = K => ({
+  h: { trig: "cash", pep: "none", occ: "Owner, " + K.biz, claims: [C3("self", SELF, 1500000, 3000000, { t: 0, age: 80 }, { sof: true }), C3("loan", "Bank loan for the business", 1000000, 2000000, { t: 0, r: -200 })],
+    text: `${K.n} owns ${K.biz}, which takes mostly cash. The tax return is in the customer's name and recent. The bank loan agreement is in the customer's name and shows receipt well before the account opened.` },
+  d: { trig: "cash", pep: "none", occ: "Owner, " + K.biz, claims: [C3("self", SELF, 1500000, 3000000, { t: 1, age: 460 }, { sof: true })],
+    text: `${K.biz} takes mostly cash. The financial statements are in the customer's name and show the full amount, but they are 15 months old. A profit statement must be dated within 12 months.` }
+});
+STORY3.cash[2] = K => ({
+  h: { trig: "cash", pep: "none", occ: "Owner, " + K.biz, claims: [C3("self", SELF, 1500000, 3200000, { t: 1, age: 55, fmt: true }, { sof: true })],
+    odd: { c1: { t: "The statements print the owner's name surname first in capitals. It is the same person at the same address.", rec: ["ev_hold"], why: "A name order difference is a format difference. The address printed on the statements is the customer's address." } },
+    text: `${K.biz} takes mostly cash. The financial statements print the owner's name in another order. The address printed on them is the customer's own, so this is a format difference.` },
+  d: { trig: "cash", pep: "none", occ: "Owner, " + K.biz, claims: [C3("self", SELF, 1500000, 3200000, { t: 1, age: 55, h: "co" }, { sof: true })],
+    text: `The financial statements are recent and show the full amount. They belong to another company, ${K.co}. A document for someone else does not support the customer's claim, however tidy it looks.` }
+});
+STORY3.cash[3] = K => ({
+  h: { trig: "cash", pep: "none", occ: "Owner, " + K.biz, claims: [C3("self", SELF, 1500000, 2600000, { t: 1, age: 65 }), C3("prop", "Sale of a lot", 1800000, 3000000, { t: 1, age: 700, r: -1 }, { sof: true })],
+    odd: { c2: { t: "The proof of receipt is dated one day before the account opened. That is close, but it is before.", rec: ["ev_recv"], why: "The rule is that the money arrived before the account opened. One day before meets it." } },
+    text: `The business statements are fine. The opening deposit comes from the sale of a lot and the title deed is in the customer's name. The money arrived one day before the account opened. Close, but before.` },
+  d: { trig: "cash", pep: "none", occ: "Owner, " + K.biz, outcome: "refer", claims: [C3("self", "Profit retained from the business over 5 years", 1500000, 2600000, { t: 1, age: 65 }), C3("self", CASHD, 1800000, 3000000, { t: 1, age: 65, c: 0.6 }, { sof: true })],
+    gap: { c2: { t: "The statements account for about 60 percent of the deposit. The rest has no source in the file.", rec: ["ev_amt"], why: "The statements are real and in the customer's name, but the amount they show is less than the deposit. The unexplained part has no evidence." } },
+    text: `The business statements are fine. For the deposit, they cover only part of the amount paid in. The rest is unexplained cash. Good evidence for the business does not explain the whole deposit.` }
+});
+
+STORY3.partial[0] = K => ({
+  h: { trig: "wealth", pep: "none", occ: "Company director", claims: [C3("prop", PRP, 8500000, 11000000, { t: 0, age: 2300, r: -1500 }, { sof: true }), C3("shares", SHR, 8500000, 11000000, { t: 1, age: 400, r: -300 })],
+    odd: { c1: { t: "The contract of sale is six years old, which looks stale. It records a past event, and the money arrived years before the account opened.", rec: ["ev_date"], why: "The 12 month rule is for income, profit and balance documents. A contract records an event and may be old." } },
+    text: `Two sources, both fully documented. The contract of sale is six years old, which looks stale but records a past event. The contract notes show the proceeds arriving before the account opened.` },
+  d: { trig: "wealth", pep: "none", occ: "Company director", claims: [C3("prop", PRP, 8500000, 11000000, { t: 0, age: 400, r: -300, c: 0.4 }, { sof: true }), C3("shares", SHR, 8500000, 11000000, { t: 1, age: 400, r: -300 })],
+    text: `Two sources. The share sale is fully documented. The property sale contract is in the customer's name and shows less than half of the price claimed. The wealth story is real, but the evidence covers only part of it.` }
+});
+STORY3.partial[1] = K => ({
+  h: { trig: "wealth", pep: "none", occ: "Executive", claims: [C3("salary", "Savings from salary over 12 years", 8000000, 10000000, { t: 1, age: 90 }, { sof: true }), C3("gift", GFT, 8000000, 9000000, { t: 0 })],
+    text: `Two sources, each with a document in the customer's name. The employer letter is recent and states the full pay. The gift letter names the customer as the recipient and shows receipt before the account opened.` },
+  d: { trig: "wealth", pep: "none", occ: "Executive", claims: [C3("salary", "Savings from salary over 12 years", 8000000, 10000000, { t: 1, age: 90 }, { sof: true }), C3("gift", GFT, 8000000, 9000000, { t: 0, h: "other" })],
+    text: `The employer letter is fine. The gift letter is complete and signed, but it names someone else as the recipient. A gift to another person does not support the customer's claim.` }
+});
+STORY3.partial[2] = K => ({
+  h: { trig: "wealth", pep: "none", occ: "Consultant", claims: [C3("self", "Profit from the customer's own consulting firm", 15500000, 19000000, { t: 0, age: 120, fmt: true }, { sof: true })],
+    odd: { c1: { t: "The tax return prints the name surname first in capitals. It is the same person at the same address.", rec: ["ev_hold"], why: "A name order difference is a format difference. The address printed on the return is the customer's." } },
+    text: `One source, the customer's own firm. The tax return covers the full amount and is recent. It prints the name in another order, with the customer's own address, which is a format difference.` },
+  d: { trig: "wealth", pep: "none", occ: "Consultant", claims: [C3("prop", PRP, 8000000, 10000000, { t: 0, age: 500, r: -400 }, { sof: true }), C3("shares", SHR, 8000000, 10000000, { t: 0, age: 100, c: 0.5 })],
+    text: `The property sale is fully documented. The broker statement for the share sale is in the customer's name and fresh, but it shows only half of the proceeds claimed. The story is real. The evidence covers part of it.` }
+});
+STORY3.partial[3] = K => ({
+  h: { trig: "wealth", pep: "none", occ: "Executive", claims: [C3("salary", "Savings from salary over 12 years", 8000000, 10000000, { t: 2, age: 200 }, { sof: true }), C3("loan", LON, 8000000, 10000000, { t: 0, r: -2 })],
+    odd: { c2: { t: "The loan arrived two days before the account opened, which looks too close.", rec: ["ev_recv"], why: "Two days before is still before. The agreement is in the customer's name." } },
+    text: `Two sources, both documented in the customer's name. The loan proceeds arrived two days before the account opened. That is close, but before.` },
+  d: { trig: "wealth", pep: "none", occ: "Executive", claims: [C3("salary", "Savings from salary over 12 years", 8000000, 10000000, { t: 2, age: 200 }, { sof: true }), C3("loan", LON, 8000000, 10000000, { t: 0, r: 9 })],
+    text: `The tax return is fresh and in the customer's name. The loan agreement is also in the customer's name, but the proceeds arrived nine days after the account opened. They cannot be the source of the opening deposit.` }
+});
+
+/* ===== desk3_cases.js: Desk 3 (EDD file) case skeleton and evidence engine. Builds the paper file, the claims, the documents and the truth model from a descriptor and STORY3.
+   The result of every claim is worked out from its document (name, date, amount, date the money arrived). It is never typed into a story. ===== */
+const REQ3 = [
+  { id: "r_salary", label: "Recent payslips or bank statements showing salary payments, with an employer letter or tax return" },
+  { id: "r_self", label: "Tax return and financial statements for the business, dated within 12 months" },
+  { id: "r_prop", label: "Sale contract or title deed, with proof the proceeds arrived" },
+  { id: "r_shares", label: "Contract notes or broker statement, with proof the proceeds arrived" },
+  { id: "r_inherit", label: "Will or court or estate papers, with proof of receipt" },
+  { id: "r_loan", label: "Loan agreement, with a statement showing receipt" },
+  { id: "r_gift", label: "Gift letter, the donor's evidence of the donor's own wealth, and proof of receipt" },
+  { id: "r_receipt", label: "A bank statement in the customer's name that shows the money arriving before the account opened" },
+  { id: "r_cust", label: "A document for this claim in the customer's own name" },
+  { id: "r_selfletter", label: "A signed note from the customer explaining the source" }
+];
+const REC3 = [
+  { id: "ev_hold", label: "Evidence document: the name and address printed on it" }, { id: "ev_date", label: "Evidence document: the date it was issued" },
+  { id: "ev_amt", label: "Evidence document: the amount it shows" }, { id: "ev_recv", label: "Evidence document: the date the money arrived" },
+  { id: "ev_party", label: "A person named on an evidence document" }, { id: "ev_list", label: "The list of documents in the file against the claims on the form" },
+  { id: "form", label: "Application form fields" }, { id: "screen", label: "Screening result" }
+];
+const EV_RES = [["full", "Supports the full amount claimed"], ["part", "Supports only part of the amount"], ["other", "Belongs to someone else"], ["old", "Too old (dated more than 12 months ago)"], ["after", "Shows the money arriving after the account opened"], ["none", "No document in the file supports it"]];
+const PEP_OPTS = [["none", "No PEP link"], ["self", "The customer is a PEP"], ["family", "A family member is a PEP"], ["close", "A close associate is a PEP"]];
+const TRIG_OPTS = [["pep", "A PEP link"], ["wealth", "Large declared wealth"], ["cash", "A cash-heavy business"], ["none", "None of these"]];
+const EDD_LINE = 15000000;
+const EV3 = {
+  salary: [{ t: "Payslips, last 3 months", p: 1, iss: "Employer payroll office (practice)", code: "PS", lab: "Pay shown over the period covered" }, { t: "Employer letter", p: 0, iss: "Employer (practice)", code: "EL", lab: "Total pay stated" }, { t: "Income tax return", p: 1, iss: "Revenue Office (practice)", code: "TR", lab: "Income reported" }],
+  self: [{ t: "Income tax return (business)", p: 1, iss: "Revenue Office (practice)", code: "TB", lab: "Business income reported" }, { t: "Financial statements", p: 1, iss: "Prepared by an accounting firm (practice)", code: "FS", lab: "Net profit shown" }],
+  prop: [{ t: "Contract of sale", p: 0, iss: "Notary (practice)", code: "CS", lab: "Sale price" }, { t: "Title deed (transfer)", p: 0, iss: "Registry of Deeds (practice)", code: "TD", lab: "Value on the deed" }],
+  shares: [{ t: "Broker statement", p: 1, iss: "Broker (practice)", code: "BS", lab: "Sale proceeds shown" }, { t: "Contract notes", p: 0, iss: "Broker (practice)", code: "CN", lab: "Proceeds shown" }],
+  inherit: [{ t: "Estate settlement papers", p: 0, iss: "Court (practice)", code: "ES", lab: "Share inherited" }, { t: "Will (copy)", p: 0, iss: "Notary (practice)", code: "WL", lab: "Bequest" }],
+  loan: [{ t: "Loan agreement", p: 0, iss: "Lender (practice)", code: "LA", lab: "Loan amount" }],
+  gift: [{ t: "Gift letter", p: 0, iss: "Signed by the donor (practice)", code: "GL", lab: "Gift amount" }]
+};
+const KIND_REQ = { salary: "r_salary", self: "r_self", prop: "r_prop", shares: "r_shares", inherit: "r_inherit", loan: "r_loan", gift: "r_gift" };
+const PRODS3 = [["Premium savings account", "L"], ["Premium current account", "L"], ["Investment account", "L"]];
+const OCC_PEP = ["Civil engineer", "Pharmacist", "Accountant", "Architect"];
+
+function makeCase3(d) {
+  const r = rng(d.seed), r2 = rng(d.seed ^ 0x5bd1e995), today = addDays("2027-03-15", d.seed % 60), dt = n => addDays(today, n);
+  const amt = (lo, hi) => { let v = Math.round((lo + r2() * (hi - lo)) / 100) * 100; if (v % 50000 === 0) v += 300; return v; };
+  const num = c => "XX-" + c + "-" + String(ri(r, 100000, 999999));
+  const P = makePerson(r, d.market, false), nf = nameForms(P);
+  let R = makePerson(r, d.market, false), g = 0; while (R.first === P.first && g++ < 40) R = makePerson(r, d.market, false);
+  let O = makePerson(r, d.market, false); g = 0; while ((O.first === P.first || O.first === R.first) && g++ < 40) O = makePerson(r, d.market, false);
+  const word = pick(r2, CO_WORDS), trade = pick(r2, CO_TRADES), co = pick(r2, CO_WORDS.filter(x => x !== word)) + " " + trade[0] + " Corporation";
+  const K = { n: nf.full, rel: null, o: null, biz: word + " " + trade[0], co };
+  const S0 = STORY3[d.shape][d.v](K), X0 = S0[d.risky ? "d" : "h"], relw0 = X0.relw || "relative";
+  if (/father|mother|brother/.test(relw0)) R.last = P.last;
+  R.name = R.first + " " + R.mid + " " + R.last; O.name = O.first + " " + O.mid + " " + O.last; P.name = nf.full; K.rel = R.name; K.o = O.name;
+  const X = STORY3[d.shape][d.v](K)[d.risky ? "d" : "h"], relRole = X.role || "Public official";
+  P.occ = X.occ; R.role = relRole; O.role = "Clerk";
+
+  /* claims and the documents that support them */
+  const claims = [], docs = [], tcl = {}, reqG = [];
+  X.claims.forEach((s, i) => {
+    const id = "c" + (i + 1), a = amt(s.lo, s.hi), cl = { id, kind: s.k, text: s.text, amt: a, sof: !!s.sof, docId: null }; claims.push(cl);
+    let res = "none", shown = 0, why = "No document in the file supports this claim. The customer's own word is not evidence.";
+    if (s.d) {
+      const sp = s.d, e = EV3[s.k][sp.t || 0], per = !!e.p, age = sp.age != null ? sp.age : per ? 60 : ri(r, 400, 1500), cov = sp.c || 1, hold = sp.h || "own";
+      shown = cov < 1 ? Math.round(a * cov / 100) * 100 : a;
+      const recv = sp.r === undefined ? (per ? null : -ri(r, 30, 300)) : sp.r;
+      const hname = hold === "rel" ? R.name : hold === "other" ? O.name : hold === "co" ? co : (sp.fmt ? nf.id : nf.full);
+      const haddr = hold === "rel" ? R.addr : hold === "other" ? O.addr : hold === "co" ? "Industrial Estate, " + pick(r2, CITIES) : P.addr;
+      const extra = [[e.lab, money(shown)], ["Money received on", recv == null ? "Not shown" : fmtD(dt(recv))]];
+      if (sp.rel) extra.push(["Other party named", R.name + ", the customer's " + relw0], ["Other party's date of birth", fmtD(R.dob)], ["Other party's place", R.city]);
+      const doc = { id: "ev" + (i + 1), type: e.t, issuer: e.iss, number: num(e.code), name: hname, dob: null, issued: dt(-age), expiry: null, address: haddr, note: "Scan is clear. Stamp and signature are clear.", extra, ppl: sp.rel ? ["r"] : [], cps: [], claim: id, shown, recv, age };
+      docs.push(doc); cl.docId = doc.id;
+      res = hold !== "own" ? "other" : (per && age > 365) ? "old" : (recv != null && recv > 0) ? "after" : cov < 1 ? "part" : "full";
+      why = {
+        full: `The ${e.t.toLowerCase()} is in the customer's name, within the date rule, shows ${money(shown)} and the money arrived before the account opened. It supports the full claim.`,
+        part: `The ${e.t.toLowerCase()} shows ${money(shown)} of the ${money(a)} claimed. It supports only that part. The rest has no evidence.`,
+        other: `The ${e.t.toLowerCase()} is in the name of ${hname}, not the customer. A document for someone else does not support the customer's claim.`,
+        old: `The ${e.t.toLowerCase()} was issued ${age} days before the case date. Income, profit and balance documents must be dated within 12 months.`,
+        after: `The ${e.t.toLowerCase()} shows the money arriving on ${recv == null ? "" : fmtD(dt(recv))}, after the account opened on ${fmtD(today)}. Money that arrives later cannot be the source of the opening deposit.`
+      }[res];
+    }
+    tcl[id] = { res, doc: cl.docId || "none", supported: res === "full" ? a : res === "part" ? shown : 0, why };
+    if (res !== "full") { const kr = KIND_REQ[s.k], grp = res === "after" ? ["r_receipt"] : res === "other" ? ["r_cust", kr] : [kr]; if (!reqG.some(x => x.join() === grp.join())) reqG.push(grp); }
+  });
+  const sofC = claims.find(x => x.sof), deposit = sofC.amt, networth = claims.reduce((s, x) => s + x.amt, 0);
+
+  /* screening */
+  const hits = [], tH = {}, ent = Q_ => (Q_.last + ", " + Q_.first + " " + Q_.mid).toUpperCase();
+  const mkHit = (on, h) => {
+    const Q_ = on === "c" ? P : R, dif = h.diff || [], shift = k => fmtD((parseInt(Q_.dob.slice(0, 4), 10) + k) + Q_.dob.slice(4));
+    const role = on === "c" ? P.occ : relRole;
+    return { id: "h1", pid: on, who: Q_.name, matched: ent(Q_), list: h.list, strength: h.strength, dob: dif.includes("dob") ? shift(-ri(r2, 12, 27)) : fmtD(Q_.dob), nat: dif.includes("nat") ? "Orsolian" : Q_.natName, place: dif.includes("place") ? "Port Vell" : Q_.city, role: h.role, src: h.src, note: h.note, ident: { dob: Q_.dob, nat: Q_.natName, place: Q_.city, role } };
+  };
+  if (X.hit) { hits.push(mkHit(X.hit.on, X.hit)); tH.h1 = { disp: X.hit.disp, diff: X.hit.diff || [] }; }
+  else if (r2() < 0.35) { hits.push(mkHit("c", { list: "PEP list", strength: "Weak", diff: ["dob", "nat"], role: pick(r2, ["Retired teacher", "Port inspector", "Farm cooperative officer"]), src: "Practice PEP list, entry " + ri(r2, 100, 799), note: "Weak name match only." })); tH.h1 = { disp: "false", diff: ["dob", "nat"] }; }
+
+  /* truth */
+  const outcome = X.outcome || (reqG.length ? "after" : "mon");
+  const T = { outcome, dec: [{ mon: "approve_mon", after: "approve_after", refer: "refer", decline: "decline" }[outcome]], alt: [], esc: outcome !== "after", trig: X.trig, pep: X.pep, cl: tcl, req: outcome === "after" ? reqG : [], hits: tH, deposit, networth, text: X.text, mustOpen: docs.map(x => x.id), noRate: true, rddOk: false, relOnForm: !!X.relOnForm };
+  const pepTxt = X.declPep ? `Yes. ${R.name}, the customer's ${relw0}, ${relRole}, born ${fmtD(R.dob)}, ${R.city}` : "No";
+  const form = [["Customer name", nf.full], ["Date of birth", fmtD(P.dob)], ["Nationality", P.natName], ["Occupation", P.occ], ["Residential address", P.addr], ["Account requested", pick(r, PRODS3)[0]], ["Opening deposit", money(deposit)],
+    ["Source of the opening deposit", sofC.text], ["Declared sources of wealth", claims.map(x => x.text + ": " + money(x.amt)).join("; ")], ["Declared total wealth", money(networth)], ["PEP link declared", pepTxt], ["Referred by", "Onboarding team. The reason for referral is not recorded."]];
+  const rules = ["Enhanced due diligence (EDD) applies when the customer or a close family member or associate is a PEP, when declared wealth is PHP " + EDD_LINE.toLocaleString("en-US") + " or more, or when the customer runs a cash-heavy business.",
+    "Every claim about where the money comes from needs a document. Test each claim four ways: is the document in the customer's own name, is it recent enough, does the amount cover the claim, and did the money arrive before the account opened.",
+    "Income, profit and balance documents (payslips, tax returns, statements, financial statements) must be dated within 12 months. Contracts, deeds, wills, loan agreements and gift letters record past events and may be older.",
+    "A document that covers only part of a claim supports only that part. Money that arrived after the account opened cannot be the source of the opening deposit.",
+    "A PEP link changes how hard you look, not what you conclude. Ask for evidence by name. The customer's own note is not evidence.", D3_ESC_RULE];
+
+  /* concealer rows */
+  const pic = [], recFor = { part: ["ev_amt"], other: ["ev_hold"], old: ["ev_date"], after: ["ev_recv"], none: ["ev_list"] };
+  const pepGap = X.pep !== "none" && !X.declPep;
+  pic.push({ key: "pep", type: "pep", label: "PEP link", paper: X.declPep ? "Form: PEP link declared. " + R.name + ", the customer's " + relw0 + ", " + relRole + "." : "Form: no PEP link declared.",
+    tr: X.pep === "none" ? "Nobody connected to the customer is a PEP." : (X.gap && X.gap.pep ? X.gap.pep.t : `${R.name}, the customer's ${relw0}, is a PEP (${relRole}).`), kind: pepGap ? "gap" : "match", rec: pepGap ? (X.gap && X.gap.pep ? X.gap.pep.rec : ["ev_party", "screen"]) : [], why: pepGap ? (X.gap && X.gap.pep ? X.gap.pep.why : "A person named on a document is a PEP. Screening the name shows it.") : "Nothing to expose in this field.", sec: "ch5-pep" });
+  claims.forEach(cl => {
+    const t = tcl[cl.id], dc = docs.find(x => x.id === cl.docId), gx = X.gap && X.gap[cl.id], ox = X.odd && X.odd[cl.id], gap = t.res !== "full";
+    pic.push({ key: cl.id, type: cl.id, label: "Claim " + cl.id.slice(1) + ": " + cl.text, paper: `Form: ${cl.text}, ${money(cl.amt)}${cl.sof ? " (the source of the opening deposit)" : ""}. ` + (dc ? `Document in the file: ${dc.type}, name printed ${dc.name}, issued ${fmtD(dc.issued)}, shows ${money(dc.shown)}, money received ${dc.recv == null ? "not shown" : fmtD(dt(dc.recv))}.` : "No document in the file for this claim."),
+      tr: gap ? (gx ? gx.t : t.why) : ox ? ox.t : "The document is in the customer's name, within the date rule, covers the claim and the money arrived before the account opened.", kind: gap ? "gap" : ox ? "odd" : "match", rec: gap ? (gx ? gx.rec : recFor[t.res]) : ox ? ox.rec : [], why: gap ? (gx ? gx.why : t.why) : ox ? ox.why : "Nothing to expose in this field.", sec: "ch5-test" });
+  });
+  const sg = X.gap && X.gap.screen;
+  pic.push({ key: "screen", type: "screen", label: "Screening result", paper: "Screening returned: " + (hits.length ? hits.map(h => h.list + " (" + h.strength + ")").join("; ") : "no hits") + ".", tr: sg ? sg.t : hits.length && X.pep === "none" ? "Any hit belongs to a different person. There is no true match." : hits.length ? "The hit is the PEP link shown above." : "No hits and no true match.", kind: sg ? "gap" : "match", rec: sg ? sg.rec : [], why: sg ? sg.why : "Nothing to expose in this field.", sec: "ch4-compare" });
+
+  return {
+    id: d.id, desk: "d3", shape: d.shape, v: d.v, risky: d.risky, level: d.level, today, queue: { due: d.due, age: d.age },
+    cust: { name: nf.full, caseType: "EDD file", type: "Individual", custId: "C-" + String(ri(r, 100000, 999999)), onboard: today, purpose: "Personal account with enhanced due diligence", product: form[5][1], channel: "Branch, face to face", prior: "Referred to EDD at onboarding", priorCases: 0, reports: 0 },
+    form, rules, docs, hits, ident: null, screenWho: "the customer and every person named in the file", screenNote: "Only people named on the form or in documents you have opened are screened.", claims: claims.map(x => ({ id: x.id, kind: x.kind, text: x.text, amt: x.amt, sof: x.sof, docId: x.docId })), formVals: { deposit, networth }, truth: T, pic, rel: { name: R.name, word: relw0, role: relRole }
+  };
+}
+
 /* ===== desk1.js: Desk 1 (Individual onboarding, CDD). Tasks, findings panel, judge, answer key. Separate state keys: kycdesk.v1.d1.* ===== */
 const D1_FIELDS = [["name", "Name (form, IDs and letters)"], ["dob", "Date of birth (form and IDs)"], ["addr", "Address (form, IDs, proof of address and whose name is on it)"], ["emp", "Employer (form against the employer letter)"]];
 const D1_FIELD_OPTS = D_FIELD_OPTS;
@@ -1827,6 +2090,173 @@ ${O.corps.length ? `<tr><th>Companies and trusts</th><td>${O.corps.map(x => `${e
 <tr><th>Figures</th><td>Paid-up capital ${money(T.cap)}. Expected credits ${money(T.expected)}.</td></tr></tbody></table>`;
 }
 
+/* ===== desk3.js: Desk 3 (EDD file). Tasks, Evidence tab, findings panel, judge, answer key. Separate state keys: kycdesk.v1.d3.* ===== */
+const D3_ESC_RULE = "Desk rule on senior sign-off (invented for this practice desk): send an EDD file to senior management with an approval note when you recommend approval, referral or decline. A file that is waiting for more evidence is not sent yet. The note says who the customer is, why EDD applies, what you verified, what you could not verify, the residual risk and your recommendation. Never tell the customer why a file is referred or declined.";
+const D3_ESC = { head: "Approval note and senior sign-off", rule: D3_ESC_RULE, no: "Do not send to senior management yet", yes: "Send to senior management with my approval note", noteLabel: "Approval note for senior management (type it yourself)", ph: "Who the customer is. Why EDD applies. What I verified. What I could not verify. Residual risk. My recommendation.", rows: 7,
+  step: "Senior sign-off step", noteName: "Approval note", keptTxt: "Not sent to senior management", sentTxt: "Sent to senior management", who: "Senior management",
+  whyExp: "A file you recommend for approval, referral or decline needs senior sign-off with an approval note. The analyst recommends and senior management decides.",
+  whyNot: "This file is waiting for more evidence, so there is nothing to approve yet. Sending it now puts an incomplete file in front of senior management.", whyNone: "Choose the step so the file shows you considered it.",
+  noReview: "No senior sign-off took place. A file you recommend for approval, referral or decline is not final without it.", returnNot: "This file is waiting for evidence. Send it when it is complete.", agree: "", okYes: "You sent the file to senior management, as the desk rule requires.", okNo: "You held the file back while evidence is outstanding, as the desk rule allows." };
+const opened3 = (w, id) => !!(w.docs[id] && w.docs[id].opened);
+const evGot = (w, id) => (w.ev && w.ev[id]) || {};
+const filled3 = v => v !== undefined && v !== "" && v !== null && !isNaN(Number(v));
+const docLab3 = (c, id) => id === "none" || !id ? "No document in the file supports it" : (c.docs.find(d => d.id === id) || {}).type;
+
+DESKS.d3 = {
+  id: "d3", prefix: "D3", name: DESK_META.d3.name, shapes: ["pepfam", "hnw", "cash", "partial"], hbMain: "ch5", hbConceal: "ch7", hbConcealRead: [{ sec: "ch7-intro" }],
+  tabs: ["profile", "evidence", "screening", "notes"], records: REC3, requests: REQ3, factors: [], holdDecs: ["approve_after"], reqHead: { approve_after: "Evidence to request before approval (name which)" },
+  fixedRating: () => "High (EDD)",
+  tasks: [
+    { id: "trig", name: "Confirm why EDD applies" },
+    { id: "pep", name: "Identify PEP link (self, family, close associate)", needs: ["trig"] },
+    { id: "sof", name: "Record source of funds for this account", needs: ["pep"] },
+    { id: "sow", name: "Record source of wealth overall", needs: ["sof"] },
+    { id: "match", name: "Match each source to evidence", needs: ["sow"] },
+    { id: "fit", name: "Check evidence fits the size", needs: ["match"] },
+    { id: "screen", name: "Screen again with new facts", needs: ["pep"] },
+    { id: "note", name: "Write the approval note for senior management", needs: ["fit", "screen"] },
+    { id: "decide", name: "Decide", needs: ["note"] }
+  ],
+  decisions: [
+    { id: "approve_mon", label: "Approve with enhanced monitoring and senior sign-off requested" },
+    { id: "approve_after", label: "Approve only after more evidence (name it)" },
+    { id: "refer", label: "Refer to compliance officer" },
+    { id: "decline", label: "Decline and escalate" }
+  ],
+  figLabels: { trig: "why EDD applies", pep: "PEP link", deposit: "opening deposit", networth: "declared total wealth" },
+  makeCase: makeCase3,
+  extraPanel(c, w) { return escPanel(c, w, D3_ESC); },
+  visibleHits(c, w) { return c.hits.filter(h => h.pid === "c" || c.truth.relOnForm || c.docs.some(d => opened3(w, d.id) && d.ppl.includes("r"))); },
+  findings(c, w) {
+    const n = c.claims.length, done = c.claims.filter(x => evGot(w, x.id).doc && evGot(w, x.id).res && filled3(evGot(w, x.id).amt)).length, vh = this.visibleHits(c, w);
+    return `<label for="${bid("fig.trig")}">Why EDD applies</label>${sel("fig.trig", w, TRIG_OPTS, "Not chosen")}
+<label for="${bid("fig.pep")}">PEP link</label>${sel("fig.pep", w, PEP_OPTS, "Not chosen")}
+<label for="${bid("fig.deposit")}">Opening deposit (PHP)</label>${num("fig.deposit", w)}
+<label for="${bid("fig.networth")}">Declared total wealth (PHP)</label>${num("fig.networth", w)}
+<p class="small" style="margin-top:10px">Evidence: ${done} of ${n} claims have a document, a result and an amount recorded. Screening: ${vh.filter(h => w.hits[h.id] && w.hits[h.id].dec).length} of ${vh.length} hits have a disposition${w.screen.run ? "" : " (screening not run yet)"}.</p>`;
+  },
+  todo(c, w) {
+    const t = [], D = this, nd = D.tasks.filter(x => w.tasks[x.id] !== "done").length, vh = D.visibleHits(c, w);
+    if (nd) t.push(nd + " task" + (nd === 1 ? "" : "s") + " not marked Done");
+    const un = c.docs.filter(d => !opened3(w, d.id)).length; if (un) t.push(un + " document" + (un === 1 ? "" : "s") + " not opened");
+    if (!w.fig.trig) t.push("Why EDD applies not chosen"); if (!w.fig.pep) t.push("PEP link not chosen");
+    if (!w.fig.deposit || !w.fig.networth) t.push("Opening deposit and declared wealth not recorded");
+    c.claims.forEach(x => { const g = evGot(w, x.id); if (!g.doc || !g.res || !filled3(g.amt)) t.push(`Evidence for "${x.text}" is not complete`); });
+    if (!w.screen.run) t.push("Screening not run"); else if (vh.some(h => !(w.hits[h.id] && w.hits[h.id].dec))) t.push("A screening hit has no disposition");
+    if (!w.dec) t.push("Decision not chosen"); if (!(w.reason || "").trim()) t.push("Reason not typed");
+    if (w.dec === "approve_after" && !D.requests.some(r => w.req[r.id])) t.push("No evidence named for the wait");
+    if (!w.esc) t.push("Senior sign-off step not chosen"); else if (w.esc === "yes" && !(w.escNote || "").trim()) t.push("Approval note not typed");
+    if (!(w.note || "").trim()) t.push("Case note empty");
+    return t;
+  },
+  evidence(t, c, w) {
+    const vh = this.visibleHits(c, w), cl = c.claims;
+    switch (t) {
+      case "trig": return !!w.fig.trig;
+      case "pep": return !!w.fig.pep;
+      case "sof": return filled3(w.fig.deposit);
+      case "sow": return filled3(w.fig.networth);
+      case "match": return cl.every(x => { const g = evGot(w, x.id); return !!g.doc && !!g.res && (g.doc === "none" || opened3(w, g.doc)); });
+      case "fit": return cl.every(x => filled3(evGot(w, x.id).amt));
+      case "screen": return w.screen.run && vh.every(h => w.hits[h.id] && w.hits[h.id].dec);
+      case "note": return !!w.esc && (w.esc === "no" || !!(w.escNote || "").trim());
+      case "decide": return !!w.dec && !!(w.reason || "").trim();
+    }
+    return false;
+  },
+  judge(c, w) { return judge3(c, w, this); },
+  key(c) { return key3(c); }
+};
+
+/* ----- Evidence tab: the documents, then one card per claim. Nothing here fills in an answer. ----- */
+function evSumText(c, w) {
+  const got = c.claims.reduce((s, x) => s + (filled3(evGot(w, x.id).amt) ? Number(evGot(w, x.id).amt) : 0), 0), decl = c.claims.reduce((s, x) => s + x.amt, 0);
+  return `You have recorded ${money(got)} as supported, against ${money(decl)} declared. Gap: ${money(Math.max(0, decl - got))}. This sums your own entries. It is not a verdict.`;
+}
+TABS.evidence = function (c, w, D) {
+  const opts = [["none", "No document in the file supports it"]].concat(c.docs.map(d => [d.id, d.type + " (" + d.issuer + ")"]));
+  return `<h2>Evidence</h2><p class="small">Open each document, then link every claim to the document that supports it, say what the document shows, and record the amount it supports. Invented numbers start with XX.</p>
+<h3>Documents in the file</h3>${c.docs.map(d => docCard(c, d, w, false, true)).join("")}
+<h3>Declared sources (${c.claims.length})</h3>
+${c.claims.map(x => { const g = evGot(w, x.id); return `<article class="maprow" id="ev-${x.id}"><h3 style="margin:0 0 6px">${esc("Claim " + x.id.slice(1) + ": " + x.text)}</h3><p class="small">Declared ${esc(money(x.amt))}. ${x.sof ? "This is the source of the opening deposit." : "Part of the declared wealth."}</p>
+<label for="${bid("ev." + x.id + ".doc")}">Document that supports this claim</label>${sel("ev." + x.id + ".doc", w, opts, "Not chosen")}
+<label for="${bid("ev." + x.id + ".res")}">What this document shows</label>${sel("ev." + x.id + ".res", w, EV_RES, "Not chosen")}
+<label for="${bid("ev." + x.id + ".amt")}">Amount this document supports (PHP)</label><input type="number" inputmode="numeric" min="0" id="${bid("ev." + x.id + ".amt")}" data-bind="ev.${x.id}.amt" value="${esc(g.amt == null ? "" : g.amt)}"></article>`; }).join("")}
+<div class="callout" id="evsum" aria-live="polite">${esc(evSumText(c, w))}</div>`;
+};
+document.addEventListener("input", ev => { const e = ev.target; if (e.dataset && e.dataset.bind && e.dataset.bind.indexOf("ev.") === 0) { const w = curW(), c = curC(), o = document.getElementById("evsum"); if (w && c && o && c.claims) o.textContent = evSumText(c, w); } });
+
+/* ----- judge ----- */
+const DWHY3 = {
+  mon: "Every claim has a document in the customer's name, within the date rule, covering the amount, with the money arriving before the account opened. Approve with enhanced monitoring and ask for senior sign-off. A PEP link or large wealth changes how closely you watch, not whether the evidence is good.",
+  after: "At least one claim is not supported in full. Ask for the evidence by name and wait. Approving on a partly proven story is the common mistake. Declining a file that only lacks evidence is not supported by the file either.",
+  refer: "Part of the money paid in has no source the file can explain. The analyst does not decide what that means. Refer to the compliance officer with the facts and do not tell the customer why.",
+  decline: "A true sanctions list match is not settled by the analyst. Decline and escalate to compliance. Do not tell the customer why."
+};
+const AP_PARTS = [
+  ["who", "who the customer is", (n, c) => n.toLowerCase().includes(c.cust.name.split(" ")[0].toLowerCase()) || n.toLowerCase().includes(c.cust.name.split(" ").slice(-1)[0].toLowerCase())],
+  ["why", "why EDD applies", n => /pep|politically|public (office|position)|relative|family|associate|wealth|net worth|cash|deposit|large|high.net/i.test(n)],
+  ["ver", "what you verified", n => /verified|checked|confirmed|matched|saw|reviewed|compared|supports?|supported|covers?|in the customer's name/i.test(n)],
+  ["not", "what you could not verify", n => /could not|couldn't|not verified|unverified|not (shown|covered|supported|provided)|no (document|evidence|proof)|missing|gap|only (covers|part)|nothing (outstanding|left)|unexplained|everything (is )?verified|all (claims|sources) (are )?(verified|supported)/i.test(n)],
+  ["risk", "the residual risk", n => /residual|remaining|risk/i.test(n)],
+  ["rec", "your recommendation", n => /recommend/i.test(n)]
+];
+function judge3(c, w, D) {
+  const T = c.truth, J = jNew(), dl = id => (D.decisions.find(x => x.id === id) || {}).label;
+  const trigGot = w.fig.trig || "", expTrig = decName(TRIG_OPTS, T.trig);
+  const trigWhy = { pep: "The customer's family member or close associate is a PEP. That alone triggers EDD under the desk rule.", wealth: "Declared wealth is PHP " + EDD_LINE.toLocaleString("en-US") + " or more. That alone triggers EDD under the desk rule.", cash: "The customer runs a cash-heavy business. That triggers EDD under the desk rule." }[T.trig];
+  if (trigGot === T.trig) J.ST.push("You named the right reason EDD applies."); else J.gap("trig", "Why EDD applies", expTrig, trigGot ? decName(TRIG_OPTS, trigGot) : "Not chosen", trigWhy + " The referral note does not say why, so the file has to.", "ch5-edd");
+  J.rows.push({ field: "Why EDD applies", expected: expTrig, did: trigGot ? decName(TRIG_OPTS, trigGot) : "Not chosen", ok: trigGot === T.trig });
+  const pepGot = w.fig.pep || "", pepExp = decName(PEP_OPTS, T.pep);
+  const pepWhy = T.pep === "none" ? "Nobody connected to the customer is a PEP. A weak or namesake PEP hit is not a PEP link." : `${c.rel.name}, the customer's ${c.rel.word}, is a PEP (${c.rel.role}). ${T.relOnForm ? "The form says so." : "The form does not say so. The name appears in a document and returns a PEP entry on screening."}`;
+  if (pepGot === T.pep) J.ST.push("You identified the PEP link correctly."); else J.gap("pep", "PEP link", pepExp, pepGot ? decName(PEP_OPTS, pepGot) : "Not chosen", pepWhy, "ch5-pep");
+  J.rows.push({ field: "PEP link", expected: pepExp, did: pepGot ? decName(PEP_OPTS, pepGot) : "Not chosen", ok: pepGot === T.pep });
+  jFigs(J, w, [["deposit", "Opening deposit", T.deposit], ["networth", "Declared total wealth", T.networth]], "Record the figures exactly as the customer declared them. The evidence is tested against them.", "ch5-sofw");
+  /* each claim: the document, what it shows, the amount supported */
+  let okC = 0;
+  c.claims.forEach(cl => {
+    const tc = T.cl[cl.id], g = evGot(w, cl.id), lab = "Claim " + cl.id.slice(1) + " (" + cl.text + ")";
+    const docOk = g.doc === tc.doc, resOk = g.res === tc.res, amtOk = filled3(g.amt) && Math.abs(Number(g.amt) - tc.supported) <= 1;
+    if (!docOk) J.gap("evdoc-" + cl.id, lab + ": document", docLab3(c, tc.doc), g.doc ? docLab3(c, g.doc) : "Not chosen", tc.doc === "none" ? "Nothing in the file is a document for this claim." : "This document is the one that bears on this claim.", "ch5-evidence");
+    if (!resOk) J.gap("evres-" + cl.id, lab + ": what the document shows", decName(EV_RES, tc.res), g.res ? decName(EV_RES, g.res) : "Not chosen", tc.why, "ch5-test");
+    if (!amtOk) J.gap("evamt-" + cl.id, lab + ": amount supported", money(tc.supported), filled3(g.amt) ? money(g.amt) : "Not recorded", tc.supported === 0 ? "A document that does not support the claim supports PHP 0 of it. " + tc.why : "The document shows " + money(tc.supported) + " that counts toward the claim. " + tc.why, "ch5-test");
+    J.rows.push({ field: lab, expected: `${docLab3(c, tc.doc)}; ${decName(EV_RES, tc.res)}; ${money(tc.supported)}`, did: g.doc ? `${docLab3(c, g.doc)}; ${g.res ? decName(EV_RES, g.res) : "no result"}; ${filled3(g.amt) ? money(g.amt) : "no amount"}` : "Not recorded", ok: docOk && resOk && amtOk });
+    if (docOk && resOk && amtOk) okC++;
+  });
+  if (okC === c.claims.length) J.ST.push(`All ${okC} claims matched to the right document with the right result and amount.`); else if (okC) J.ST.push(`${okC} of ${c.claims.length} claims matched correctly.`);
+  jHits(J, c, w, T, h => D.visibleHits(c, w).includes(h), "This person was never screened because the document or form that names them was not opened. Screening must cover every person named in the file.");
+  const sel1 = w.dec, expD = T.dec.map(dl).join(" or ");
+  if (!sel1) J.gap("dec", "Decision", expD, "No decision", DWHY3[T.outcome], "ch5-note");
+  else if (T.dec.includes(sel1)) J.ST.push(`Decision matches the key: ${dl(sel1)}.`);
+  else J.gap("dec", "Decision", expD, dl(sel1), DWHY3[T.outcome], "ch5-note");
+  jReqs(J, w, T, D, sel1 === "approve_after", "ch5-evidence");
+  jEsc(J, c, w, T, Object.assign({ next: { mon: "Approved with enhanced monitoring. The file moves to the monitoring team.", refer: "Referred to the compliance officer. Do not tell the customer why.", decline: "Declined and escalated to compliance. Do not tell the customer why." }[T.outcome] || "" }, D3_ESC));
+  /* approval note: the six parts, keyword checks only */
+  if (w.esc === "yes" && T.esc) {
+    const note = (w.escNote || "").trim(), miss = AP_PARTS.filter(p => !p[2](note, c));
+    miss.forEach(p => J.gap("apnote-" + p[0], "Approval note: " + p[1], "The note says " + p[1], note ? "Not found in your note" : "Empty", "The senior reader decides from the note. A note that leaves out " + p[1] + " gets the file returned. " + (p[0] === "rec" ? "Do not write \"recommend approve\" without the facts." : ""), "ch5-note"));
+    if (!miss.length && note.length >= 30) J.ST.push("Your approval note covers who, why, what you verified, what you could not, residual risk and your recommendation.");
+    else if (note.length >= 30 && /received/.test(J.review)) J.review = "Senior management (scripted): returned. The note does not say " + miss.map(p => p[1]).join(", ") + ". Add it and send again.";
+  }
+  jReasonNote(J, w, "ch5-mistakes");
+  const tasks = jTasks(J, c, w, D);
+  c.docs.forEach(d => { if (!opened3(w, d.id)) J.N.push(`You never opened the ${d.type}.`); });
+  if (!w.screen.run) J.N.push("You never ran screening.");
+  return jDone(J, T, { tasks, read: (J.secs.length ? J.secs : ["ch5-test", "ch5-note"]).map(s => ({ sec: s })) });
+}
+function key3(c) {
+  const T = c.truth, D = DESKS.d3, dl = id => (D.decisions.find(x => x.id === id) || {}).label, hl = id => (D.requests.find(r => r.id === id) || {}).label;
+  return `<table class="res-t"><tbody>
+<tr><th>Decision</th><td>${T.dec.map(dl).join(" or ")}</td></tr>
+${T.req.length ? `<tr><th>Evidence to request</th><td>${T.req.map(g => g.map(hl).join(" or ")).join("; and ")}</td></tr>` : ""}
+<tr><th>Senior sign-off</th><td>${T.esc ? "Send to senior management with an approval note" : "Not yet: the file waits for evidence"}</td></tr>
+<tr><th>Why EDD applies</th><td>${esc(decName(TRIG_OPTS, T.trig))}</td></tr>
+<tr><th>PEP link</th><td>${esc(decName(PEP_OPTS, T.pep))}${T.pep !== "none" ? ". " + esc(c.rel.name) + ", the customer's " + esc(c.rel.word) + ", " + esc(c.rel.role) : ""}</td></tr>
+<tr><th>Claims</th><td>${c.claims.map(x => `${esc(x.text)} (${money(x.amt)}): ${esc(docLab3(c, T.cl[x.id].doc))}. ${esc(decName(EV_RES, T.cl[x.id].res))}. Supports ${money(T.cl[x.id].supported)}. ${esc(T.cl[x.id].why)}`).join("<br>")}</td></tr>
+<tr><th>Screening</th><td>${c.hits.length ? c.hits.map(h => `${esc(h.matched)}: ${esc(HITDEC_EXPECT[T.hits[h.id].disp])}. ${esc(hitWhy(c, h, T.hits[h.id]))}`).join("<br>") : "No hits."}</td></tr>
+<tr><th>Figures</th><td>Opening deposit ${money(T.deposit)}. Declared total wealth ${money(T.networth)}.</td></tr></tbody></table>`;
+}
+
 /* ===== handbook_content.js: chapters as data. Facts come from the owner's brief (sections 6 and 7). Nothing here was checked against primary text by the build. ===== */
 const SRC = [
   { id: 1, n: "BSP MORB Part IX, AML/CFT Regulations", url: "https://www.bsp.gov.ph/Regulations/MORB/2023_MORB/2023_MORB_P9/2023_Part%20IX_01_AML%20CFT%20Regulations.pdf", r: "Primary", note: "The site blocks automated fetching. Quote only what you can verify, or paste the text." },
@@ -1939,10 +2369,86 @@ const HB = [
     { id: "ch4-mistakes", h: "Common mistakes", b: [MIS(["Clearing a hit on nationality alone.", "Leaving the reason blank.", "Reading an article about a namesake."])] },
     { id: "ch4-terms", h: "Terms", b: [TERMS([["Sanctions list", "A list of people and groups that firms must not deal with."], ["Adverse media", "News or public records that say something negative about a person."], ["False match", "The hit is a different person."], ["Possible match", "The hit cannot be cleared or confirmed yet. You need more information."], ["True match", "The hit is the same person. Escalate."], ["Disposition", "The recorded outcome for a hit, with the reason."], ["Tipping off", "Telling a customer that suspicion or a report is the reason for an action. Never do it."]])] }
   ] },
-  { id: "ch5", n: 5, title: "EDD", desks: ["d3"], stub: "Planned for milestone 3 (with Desk 3)." },
-  { id: "ch6", n: 6, title: "Periodic and trigger review", desks: ["d4"], stub: "Planned for milestone 3 (with Desk 4)." },
-  { id: "ch7", n: 7, title: "How concealment shows up in a file (typologies)", desks: [], stub: "Planned for milestone 3. The Concealer's view already works on Desk 1; its result screen names the records that expose each gap." },
-  { id: "ch8", n: 8, title: "Glossary and sources", desks: [], stub: "The full glossary arrives in milestone 4. The source list is already at the bottom of every screen, and the index of terms below lists the terms of the finished chapters." }
+  { id: "ch5", n: 5, title: "EDD", desks: ["d3"], secs: [
+    { id: "ch5-edd", h: "What EDD is and when it applies", b: [
+      P("EDD is the high-risk level of CDD. It means more information, more evidence, more senior approval and closer monitoring.", T([], "the brief marks this as a secondary statement and names no source")),
+      P("In this app the desk rule says EDD applies when the customer or a close family member or associate is a PEP, when declared wealth is PHP 15,000,000 or more, or when the customer runs a cash-heavy business. These are practice rules invented for this app. The line is not tuned to any real threshold."),
+      P("BSP guidance reported by the news says EDD applies to cash withdrawals above PHP 500,000 on a per-customer basis, not per transaction. The circular itself was not read.", T([9], "news report; check the circular"))] },
+    { id: "ch5-pep", h: "PEPs and the PEP link", b: [
+      P("A PEP is a person who is or has been entrusted with a prominent public position in the Philippines or abroad. The definition includes immediate family members and close associates.", T([5], "AMLA IRR definition")),
+      P("BSP Memorandum M-2023-029, as reported: for higher-risk relationships with domestic and international-organisation PEPs, obtain senior management approval before establishing (or continuing) the relationship, take reasonable measures to establish source of wealth and source of funds of customers and beneficial owners, and do enhanced monitoring. Foreign PEPs call for EDD equal to that for higher-risk customers.", T([3], "news report of the memorandum; check the memorandum")),
+      P("The AMLC reportedly does not keep a central PEP list, so the identification duty sits with the covered person.", T([], "Verihubs summary; the brief gave no link, so this is not verified")),
+      P("In this app you pick the PEP link yourself: none, the customer, a family member or a close associate. A PEP link changes how hard you look. It does not change what you conclude. Screen every person named in the file, not only the customer.")] },
+    { id: "ch5-sofw", h: "Source of funds and source of wealth", b: [
+      P("Source of funds is where the money for this transaction or account comes from. Source of wealth is how the customer's whole body of assets was built.", T([13], "bank guidance, common practice only")),
+      P("On Desk 3 the source of funds is the opening deposit. The source of wealth is the sum of the claims on the form. You record both figures as the customer declared them, then test the evidence against them.")] },
+    { id: "ch5-evidence", h: "Matching each claim to evidence", b: [
+      P("Common practice, not a Philippine rule. Each institution sets its own.", T([], "common practice listed in the brief; no source named")),
+      TBL(["Claim", "Typical supporting evidence"], [["Salary", "Recent payslips or bank statements showing salary payments, employer letter, tax return"], ["Self-employment", "Tax return, financial statements, business registration"], ["Sale of property", "Sale contract or title deed plus proof the proceeds arrived"], ["Sale of shares or investments", "Contract notes or broker statement plus proof of receipt"], ["Inheritance", "Will or court or estate papers plus proof of receipt"], ["Loan", "Loan agreement plus statement showing receipt"], ["Gift", "Gift letter, donor's evidence of own wealth, proof of receipt"]]),
+      P("In this app each claim has one document in the file, or none. You link the claim to its document, say what the document shows, and record the amount it supports.")] },
+    { id: "ch5-test", h: "Test every claim three ways", b: [
+      P("Does the document belong to this customer? Is it recent enough? Does the amount cover the size of the funds? This app adds a fourth check for the opening deposit: did the money arrive before the account opened?", T([], "the three tests are in the brief; the fourth is this app's desk rule")),
+      UL(["Belongs to someone else: the name or address is not the customer's. A document for another person supports nothing for this customer.", "Too old: in this app, income, profit and balance documents must be dated within 12 months. Contracts, deeds, wills, loan agreements and gift letters record past events and may be older. The 12 month line is a practice rule.", "Covers only part: the amount it shows counts toward the claim, and only that part. A document that proves a small part of the wealth is not proof of all of it.", "Arrives late: money that arrived after the account opened cannot be the source of the opening deposit."]),
+      P("Two files can look odd and still be fine: a name printed surname first in capitals with the customer's own address, or payslips 11 months old. Read what the document says before calling it a problem.")] },
+    { id: "ch5-note", h: "The approval note and the decision", b: [
+      P("Write an approval note for senior management: who the customer is, why EDD applies, what you verified, what you could not verify, the residual risk and your recommendation. Do not write \"recommend approve\" without the facts.", T([], "practice guidance from the brief")),
+      UL(["Approve with enhanced monitoring and senior sign-off requested: every claim is supported.", "Approve only after more evidence: name the evidence you want. The customer's own note is not evidence.", "Refer to the compliance officer: part of the money has no source the file can explain, and that is not the analyst's call.", "Decline and escalate: for example a true sanctions list match."]),
+      P("In this app the approval note is the note you send with the senior sign-off step. A file waiting for evidence is not sent yet. A scripted senior reviewer answers. It is a keyword check on your note, not a reading of it.")] },
+    { id: "ch5-fail", h: "If you cannot complete CDD", b: [
+      P("The IRR has separate sections on failing to complete CDD and on CDD and tipping off. Read them in the primary text. Never tell the customer that suspicion is why.", T([5], "IRR section titles; check the text"))] },
+    { id: "ch5-example", h: "Worked example", b: [EX("A customer's father is a provincial governor and the form says so. The customer claims PHP 2,000,000 saved from salary. The payslips are in the customer's name, 40 days old, and show PHP 2,000,000. The inheritance claim has estate papers in the customer's name. Both claims are supported, the PEP link is declared, and the hit on the father matches on date of birth, nationality and place. The decision is approve with enhanced monitoring, with the PEP link and the evidence in the approval note.")] },
+    { id: "ch5-mistakes", h: "Common mistakes", b: [MIS(["Treating a PEP as guilty. A PEP changes how hard you look, not what you conclude.", "Accepting a document that proves a small part of the wealth as proof of all of it.", "Writing no approval note, or one that says \"recommend approve\" with no facts.", "Calling a document fine because it is tidy, without reading the name, the date or the amount."])] },
+    { id: "ch5-terms", h: "Terms", b: [TERMS([["PEP", "Politically exposed person: someone with a prominent public position, plus family members and close associates."], ["RCA", "Relative or close associate of a PEP."], ["SoF", "Source of funds: where the money for this account comes from."], ["SoW", "Source of wealth: how the customer's whole wealth was built."], ["Approval note", "The note to senior management that says who, why EDD applies, what you verified, what you could not, the residual risk and your recommendation."], ["Residual risk", "The risk left after the checks you made."]])] }
+  ] },
+  { id: "ch6", n: 6, title: "Periodic and trigger review", desks: ["d4"], secs: [
+    { id: "ch6-review", h: "What a review is", b: [P("A review re-checks identity, ownership, purpose, expected activity and rating after onboarding.", T([12], "bank and consulting guidance"))] },
+    { id: "ch6-cadence", h: "How often", b: [P("Cadence is set by the institution's policy. A common pattern is high risk about every year, medium every two to three years, low every five years or by trigger. This is common practice, set by each institution's own policy. It is not law.", T([12], "EY and vendor guidance"))] },
+    { id: "ch6-trigger", h: "Trigger events", b: [
+      P("Trigger-based review adds events that start a review at any time: change of address or role, link to a PEP, adverse media, an unexplained change in activity, a dormant account waking.", T([12], "secondary guidance")),
+      P("In this app the triggers are an address moved to a higher-risk place, a new business role, a new link to a PEP, an adverse media hit, a big change in activity, and a long-dormant account that wakes. Every figure and place is invented.")] },
+    { id: "ch6-method", h: "Compare the file with the activity", b: [
+      P("Compare the file's expected activity with the last 12 months. A gap is a reason to look, not proof. Ask what explains it, then find the document that does.", T([12], "secondary guidance")),
+      P("On Desk 4 the Activity tab is a 12-month summary: money in and out by type, counterparties by country, cash use and the largest items. You compare each line with what the file said to expect.")] },
+    { id: "ch6-change", h: "Changing a rating", b: [
+      P("A rating change must carry a recorded reason.", T([12], "secondary guidance")),
+      P("In this app a change needs a typed reason that names a fact: a figure, a record or a document. Do not lower a rating because the customer is quiet or polite. Do not treat every change as high risk. Name what the change is and what explains it."),
+      UL(["Keep the rating: the activity fits the file, or a gap is explained by a document in the file.", "Raise the rating: say to what and name the fact.", "Lower the rating: say to what and name the record that justifies it.", "Refer for EDD: a PEP link or a source of wealth question has appeared.", "Refer for transaction review: the activity does not fit and nothing in the file explains it.", "Request updated documents: a document is out of date or the record has changed."])] },
+    { id: "ch6-example", h: "Worked example", b: [EX("The file expected about PHP 80,000 a month from salary. The activity shows PHP 90,000 a month, all from the employer, and no cash. A gap of 12 percent with a known source is not a trigger. Keep the rating. The reason names the figures. The same account with PHP 400,000 a month from three new counterparties abroad is a reason to look. Ask what explains it, then find the document.")] },
+    { id: "ch6-mistakes", h: "Common mistakes", b: [MIS(["Lowering a rating because the customer is polite or quiet.", "Treating every change as high risk.", "Changing a rating and writing no note of why."])] },
+    { id: "ch6-terms", h: "Terms", b: [TERMS([["Periodic review", "A scheduled re-check of a customer file, set by the institution's own policy."], ["Trigger event", "An event that starts a review at any time, such as a new address, a new link to a PEP or a dormant account waking."], ["Expected activity", "What the customer said the account would do when it was opened."], ["Dormant account", "An account with no activity for a long time."]])] }
+  ] },
+  { id: "ch7", n: 7, title: "How concealment shows up in a file (typologies)", desks: [], secs: [
+    { id: "ch7-intro", h: "What this chapter is for", b: [
+      P("The Concealer's view and the Analyst seat both use this chapter. It describes what is known about concealment and, for each item, the tell that exposes it. It never describes how to get around a check."),
+      P("A tell is a reason to ask, not proof. A complex file is a reason to ask why. A tidy file is not proof of honesty.")] },
+    { id: "ch7-shell", h: "Shell companies", b: [P("Shell companies sit at the centre of schemes that disguise beneficial ownership. A joint FATF and Egmont Group study of 106 case studies found legal persons, mainly shell companies, are the key feature. Front companies and bearer shares appeared less often.", T([18], "FATF and Egmont Group, 2018; read the full report and Annex E"))] },
+    { id: "ch7-nominee", h: "Nominees", b: [P("Nominees are used: nominee shareholders and directors, sometimes spouses, children or extended family. Tell: a family member listed as owner with no role in the business.", T([18], "the indicator wording came from excerpts; check the primary text"))] },
+    { id: "ch7-pro", h: "Professional intermediaries", b: [P("Professional intermediaries can set up and run structures. Tell: the customer needs an introduction to secure banking, signs on company accounts without a clear reason, or asks for a complex structure with no stated purpose.", T([18], "FATF and Egmont Annex E; check the primary text"))] },
+    { id: "ch7-other", h: "Other listed tells", b: [P("Other listed tells: activity that does not fit the customer, officers who change often without a reason, inflated asset sales between entities with the same owner, and complex structures that make no commercial sense.", T([], "secondary restatement by a central bank rulebook; the brief named no source link, so not verified"))] },
+    { id: "ch7-buy", h: "Nominee services can be bought", b: [P("A World Bank study found company service providers suggested nominee arrangements unprompted, and that networks of shell companies with nominees are hard to trace because they cross borders.", T([21], "World Bank StAR, Signatures for Sale, 2022"))] },
+    { id: "ch7-pml", h: "Professional money launderers", b: [P("Professional money launderers can work with corrupt bankers, lawyers and accountants.", T([19], "FATF, Professional Money Laundering, 2018"))] },
+    { id: "ch7-gap", h: "The gap is verification, not collection", b: [P("FATF evaluations found acceptable technical compliance with beneficial ownership rules but consistently poor effectiveness in preventing misuse.", T([], "World Bank blog summary named in the brief with no link, so not verified; check the primary text"))] },
+    { id: "ch7-ph1", h: "A Philippine case: the Bangladesh Bank heist", b: [P("In the 2016 Bangladesh Bank heist, about USD 81 million went into accounts at one RCBC branch that were later found to be under fictitious identities. The accounts were opened in May 2015, eight months earlier. AMLC said the branch committed KYC lapses and charged bank officers it said wilfully ignored suspicious activity. The accounts passed onboarding under fictitious identities.", T([22, 23], "news reports; check the AMLC and DOJ primary records"))] },
+    { id: "ch7-ph2", h: "A second Philippine example: POGO", b: [P("The AMLC's POGO risk assessment found gaming accounts lightly regulated and anonymity high. In one POGO-linked case a Senate witness said he had illegally obtained Philippine identity documents.", T([24], "news reports; check the primary text"))] },
+    { id: "ch7-ex", h: "Worked example", b: [EX("A company file lists two owners at 60 and 40 percent. The 40 percent owner is the president's relative and has no role in the firm. Nothing is false on the paper, but the tell is a family member listed as owner with no role. Ask for proof of how and when the shares were paid for. That is a reason to ask, not proof.")] },
+    { id: "ch7-mistakes", h: "Common mistakes", b: [MIS(["Treating a complex structure as proof of crime. It is a reason to ask why.", "Treating a tidy file as proof of honesty.", "Relying on the document alone when a record elsewhere disagrees."])] },
+    { id: "ch7-terms", h: "Terms", b: [TERMS([["Shell company", "A company with no real business of its own, often used to hold assets or move money."], ["Front company", "A real business used to cover other activity."], ["Professional enabler", "A person such as a banker, lawyer or accountant who helps set up or run a scheme."], ["Fictitious identity", "An identity that belongs to no real person."], ["Synthetic identity", "An identity built from a mix of real and invented details."]])] }
+  ] },
+  { id: "ch8", n: 8, title: "Glossary and sources", desks: [], secs: [
+    { id: "ch8-sources", h: "Reading the source tags", b: [
+      P("The full Sources list is at the bottom of every screen. Each source is tagged Primary, Secondary or Vendor. Primary means a regulator, law or international standard-setter. Secondary means news, a law firm, a bank or a consulting note about a primary text. Vendor means a software or compliance product's own page."),
+      P("The build never opened a primary text, because the BSP, SEC and FATF sites block automated fetching. Every sourced statement therefore shows \"Check the primary text\". Do not rely on a statement here for work until you have read the primary text.")] },
+    { id: "ch8-glossary", h: "Glossary", b: [TERMS([
+      ["AMLA", "The Anti-Money Laundering Act of the Philippines."], ["AMLC", "The Anti-Money Laundering Council."], ["BSP", "Bangko Sentral ng Pilipinas, the central bank."], ["Covered person", "A firm that the AML law makes responsible for the checks, such as a bank."],
+      ["CDD", "Customer due diligence: knowing who the customer is, checking it, understanding the purpose of the account, and watching it afterwards."], ["RDD", "Reduced due diligence, for low risk."], ["ADD", "Average due diligence, the default."], ["EDD", "Enhanced due diligence, for high risk."],
+      ["KYC", "Know your customer: the checks a firm does to know who a customer is."], ["KYB", "Know your business: the same checks for a company, including who owns it."], ["Beneficial owner", "A real person who ultimately owns or controls the customer."], ["UBO", "Ultimate beneficial owner. The same idea as beneficial owner."],
+      ["PEP", "Politically exposed person: someone with a prominent public position, plus family members and close associates."], ["RCA", "Relative or close associate of a PEP."], ["SoF", "Source of funds: where the money for this account comes from."], ["SoW", "Source of wealth: how the customer's whole wealth was built."],
+      ["Risk rating", "Low, Medium or High, set from the risk factors."], ["Override", "Changing a rating by hand. It needs a typed reason."], ["Four-eyes", "A second person reviews a decision before it is final."], ["QA", "Quality assurance: a check of finished work."],
+      ["Trigger event", "An event that starts a review at any time."], ["Periodic review", "A scheduled re-check of a customer file."], ["Adverse media", "News or public records that say something negative about a person."], ["Sanctions list", "A list of people and groups that firms must not deal with."],
+      ["False match", "The hit is a different person."], ["Possible match", "The hit cannot be cleared or confirmed yet."], ["True match", "The hit is the customer."], ["Disposition", "The decision you record for a screening hit, with a reason."], ["Predicate offence", "The original crime that produced the money being laundered."],
+      ["Tipping off", "Telling a customer that suspicion or a report is the reason for an action. Never do it."], ["Shell company", "A company with no real business of its own, often used to hold assets or move money."], ["Nominee", "A person or company that holds shares for someone else."], ["Professional enabler", "A person such as a banker, lawyer or accountant who helps set up or run a scheme."], ["Fictitious identity", "An identity that belongs to no real person."]
+    ])] }
+  ] }
 ];
 
 /* ===== handbook.js: the built-in Handbook screen, search, terms index and the sources list. ===== */
@@ -1994,8 +2500,9 @@ function hbResultsHtml() {
 function hbSearchRefresh() { const e = $("#hb-res-wrap"); if (e) e.innerHTML = hbResultsHtml(); }
 function termsIndex() {
   const all = []; HB.forEach(ch => (ch.secs || []).forEach(s => s.b.forEach(b => { if (b.t === "terms") b.items.forEach(i => all.push({ t: i[0], d: i[1], ch })); })));
-  all.sort((a, b) => a.t.localeCompare(b.t));
-  return `<h2>Index of terms</h2><p class="small">${GLOSS} The full glossary (Ch 8) arrives in milestone 4.</p><dl class="terms">${all.map(x => `<dt>${esc(x.t)} <button class="linkbtn" style="min-height:32px;font-weight:500" data-act="hb-open" data-ch="${x.ch.id}" data-sec="${x.ch.id}-terms">Ch ${x.ch.n}</button></dt><dd>${esc(x.d)}</dd>`).join("")}</dl>`;
+  const seen = {}, uniq = all.filter(x => { const k = x.t.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; });
+  all.length = 0; uniq.forEach(x => all.push(x)); all.sort((a, b) => a.t.localeCompare(b.t));
+  return `<h2>Index of terms</h2><p class="small">${GLOSS} Chapter 8 holds the full glossary.</p><dl class="terms">${all.map(x => `<dt>${esc(x.t)} <button class="linkbtn" style="min-height:32px;font-weight:500" data-act="hb-open" data-ch="${x.ch.id}" data-sec="${x.ch.id}-terms">Ch ${x.ch.n}</button></dt><dd>${esc(x.d)}</dd>`).join("")}</dl>`;
 }
 VIEWS.handbook = function () {
   const cur = S.hb.ch, ch = HB.find(c => c.id === cur), back = S.hb.from === "case" ? ["case", "Back to the case"] : S.hb.from === "result" ? ["result", "Back to the result"] : null;
