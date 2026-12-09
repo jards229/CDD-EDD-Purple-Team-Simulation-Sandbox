@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KYC Desk</title>
+<meta name="claude:search" content="KYC Desk is a practice workstation for learning know-your-customer and anti-money-laundering analyst work. You take cases from a work queue, open documents, check screening hits, rate risk, decide, and then see exactly which gaps you missed. A second red seat shows what exposes a file. It looks like a plain bank back-office tool, with a built-in handbook. All people and companies are invented.">
+<style>
+:root{color-scheme:light;--bg:#eef1f5;--surface:#fff;--ink:#17222e;--muted:#4f6072;--line:#c9d3de;--soft:#f4f7fa;
+--blue:#1b5cb0;--red:#a82a22;--ok:#1b6e3c;--warn:#7d5200;--bad:#a82a22;--seat:var(--blue);
+--f:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--m:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+body[data-seat="conceal"]{--seat:var(--red)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--f)}
+h1,h2,h3,h4{line-height:1.25;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--seat);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body data-seat="analyst">
+<a class="skip" href="#app">Skip to content</a>
+<div class="shell">
+<header class="top" id="top">
+<div class="brand"><b>KYC Desk</b><span>Practice workstation. People, firms, banks and IDs are invented.</span></div>
+<nav aria-label="Main">
+<button class="nb" data-act="go" data-view="home">Home</button>
+<button class="nb" data-act="hb-open" data-ch="">Handbook</button>
+<button class="nb" data-act="go" data-view="score">Scorecard</button>
+<button class="nb" data-act="go" data-view="settings">Settings</button>
+</nav>
+</header>
+<p class="sr" id="live" role="status" aria-live="polite"></p>
+<main id="app" tabindex="-1"></main>
+<style>
+.skip{position:absolute;left:-999px;top:0;background:#fff;padding:8px;z-index:50}.skip:focus{left:8px;top:8px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.shell{max-width:1500px;margin:0 auto;padding:0 12px 40px}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:3px solid var(--seat);margin-bottom:14px}
+.brand b{font-size:20px;letter-spacing:.2px}.brand span{display:block;font-size:12px;color:var(--muted)}
+.top nav{display:flex;flex-wrap:wrap;gap:6px}
+button,.btn{cursor:pointer}
+.nb,.btn,.chip,select,input[type=text],input[type=number],input[type=search],textarea{min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:6px 12px}
+.nb{font-weight:600;font-size:14px}
+.btn{font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-align:center}
+.btn.pri{background:var(--seat);border-color:var(--seat);color:#fff}
+.btn.pri[disabled]{background:#8794a3;border-color:#8794a3;cursor:not-allowed}
+.btn.ghost{background:transparent}
+.btn.sm{min-height:44px;font-size:13px}
+.btn[disabled],select[disabled]{opacity:.6;cursor:not-allowed}
+textarea{width:100%;min-height:92px;resize:vertical;display:block}
+input[type=text],input[type=number],input[type=search],select{width:100%}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px}
+.small{font-size:12.5px;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px}
+.card h2{font-size:17px;margin-bottom:8px}.card h3{font-size:15px;margin:10px 0 6px}
+.crumb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.crumb h1{font-size:20px;flex:1 1 200px}
+.tag{display:inline-block;font-size:12px;font-weight:700;border:1px solid currentColor;border-radius:4px;padding:1px 7px;white-space:nowrap}
+.tag.bad{color:var(--bad)}.tag.ok{color:var(--ok)}.tag.warn{color:var(--warn)}.tag.seat{color:var(--seat)}.tag.mute{color:var(--muted)}
+/* home */
+.desks{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:760px){.desks{grid-template-columns:1fr 1fr}}
+.dcard{display:flex;flex-direction:column;gap:8px}
+.dcard h2{font-size:18px}.dcard .what{font-weight:600}
+.seatsw{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seatsw button{border:2px solid var(--line);border-radius:6px;background:var(--surface);min-height:44px;font-weight:600;font-size:13px}
+.seatsw button[data-seat="analyst"][aria-pressed="true"]{border-color:var(--blue);background:var(--blue);color:#fff}
+.seatsw button[data-seat="conceal"][aria-pressed="true"]{border-color:var(--red);background:var(--red);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>.grow{flex:1 1 160px}
+/* queue */
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.tabs button{border:1px solid var(--line);border-radius:6px;background:var(--surface);min-height:44px;padding:4px 12px;font-weight:600}
+.tabs button[aria-selected="true"]{background:var(--seat);border-color:var(--seat);color:#fff}
+table.rt{width:100%;border-collapse:collapse;background:var(--surface);font-size:14px}
+table.rt th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);padding:8px;border-bottom:2px solid var(--line)}
+table.rt td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+table.rt tr.late td:first-child{box-shadow:inset 4px 0 0 var(--bad)}
+@media(max-width:759px){
+ table.rt thead{display:none}
+ table.rt,table.rt tbody,table.rt tr,table.rt td{display:block;width:100%}
+ table.rt tr{border:1px solid var(--line);border-radius:8px;margin-bottom:10px;padding:6px 0;background:var(--surface)}
+ table.rt td{border:0;padding:3px 10px;display:flex;gap:8px;justify-content:space-between}
+ table.rt td::before{content:attr(data-l);font-size:12px;font-weight:700;color:var(--muted);flex:0 0 38%}
+ table.rt td>*{flex:1 1 auto;text-align:right}
+}
+.linkbtn{background:none;border:0;padding:0;min-height:44px;color:var(--seat);font-weight:700;text-decoration:underline;text-align:left}
+/* workspace */
+.cwbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.cwbar .grow{flex:1 1 180px}
+.split{display:grid;gap:12px}
+.cw{position:relative}
+@media(max-width:999px){.split,.pane{display:contents}}
+@media(min-width:1000px){
+ .split{grid-template-columns:310px minmax(0,1fr) 370px;align-items:start}
+ .pane.l{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto;align-self:start}
+ .pane.r{min-width:0}
+}
+.strip dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:13.5px}
+.strip dt{color:var(--muted)}.strip dd{margin:0;font-weight:600;word-break:break-word}
+.strip h2{font-size:18px;margin-bottom:2px}
+details.card>summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+.tasks{list-style:none;margin:0;padding:0}
+.tasks li{border-top:1px solid var(--line);padding:8px 0}
+.tasks .tn{font-weight:600;font-size:14px;display:flex;gap:6px;align-items:center}
+.tasks .need{font-size:12px;color:var(--warn)}
+.tasks select{min-height:44px;margin-top:4px}
+.lockic{width:14px;height:14px;flex:none}
+.panel{min-width:0}
+.kv{display:grid;grid-template-columns:minmax(110px,32%) 1fr;gap:4px 12px;margin:0}
+.kv dt{color:var(--muted);font-size:13px}.kv dd{margin:0;font-weight:500;word-break:break-word}
+.doc{border:1px solid var(--line);border-radius:8px;margin-bottom:10px;background:var(--surface)}
+.doc>header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 12px;background:var(--soft);border-radius:8px 8px 0 0}
+.doc>header b{font-size:15px}
+.doc .body{padding:10px 12px}
+.doc .num{font-family:var(--m);font-size:13px}
+.doc .imgnote{margin-top:8px;padding:6px 10px;border-left:4px solid var(--warn);background:#fff8e6;font-size:13.5px}
+.rg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.rg label{display:flex;align-items:center;gap:6px;margin:0;border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-height:44px;font-weight:600;background:var(--surface);cursor:pointer}
+.rg input{width:20px;height:20px;margin:0}
+.rg label:has(input:checked){border-color:var(--seat);background:#eaf1fb;box-shadow:inset 0 0 0 1px var(--seat)}
+body[data-seat="conceal"] .rg label:has(input:checked){background:#fbecea}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg label{margin:0;flex:1 1 70px;text-align:center;justify-content:center}
+.fgroup h3{margin-top:14px}
+.frow{display:grid;grid-template-columns:1fr;gap:4px;padding:8px 0;border-top:1px solid var(--line)}
+@media(min-width:620px){.frow{grid-template-columns:1fr 250px;align-items:center}}
+.band{font-size:16px;padding:10px;border:2px solid var(--seat);border-radius:8px;margin:10px 0;background:var(--soft)}
+.audit{list-style:none;margin:0;padding:0;font-size:13.5px;max-height:320px;overflow:auto}
+.audit li{padding:4px 0;border-top:1px solid var(--line)}.audit time{font-family:var(--m);color:var(--muted);margin-right:8px}
+.dock{position:sticky;bottom:0;z-index:5;background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--seat);border-radius:8px 8px 0 0;padding:10px 12px;box-shadow:0 -4px 12px rgba(20,30,40,.12)}
+.dock details{margin-top:6px;font-size:13.5px}.dock summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
+.dock ul{margin:4px 0 0;padding-left:18px}
+.hits .hit{border:1px solid var(--line);border-radius:8px;margin-bottom:10px;background:var(--surface)}
+.hit .hh{padding:8px 12px;background:var(--soft);border-radius:8px 8px 0 0;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+.hit .hb{padding:10px 12px}
+.cmp{width:100%;border-collapse:collapse;font-size:13.5px;margin:6px 0}
+.cmp th,.cmp td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+.cmp th{background:var(--soft);font-size:12px}
+@media(max-width:759px){.cmp{display:block;overflow-x:auto}}
+.callout{border-left:4px solid var(--seat);background:var(--soft);padding:8px 12px;margin:8px 0;border-radius:0 6px 6px 0}
+.calc{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+/* result */
+.gap{border:1px solid var(--line);border-left:5px solid var(--bad);border-radius:6px;padding:10px 12px;margin:8px 0;background:var(--surface)}
+.gap dl{display:grid;grid-template-columns:minmax(90px,22%) 1fr;gap:3px 10px;margin:6px 0 0}
+.gap dt{color:var(--muted);font-size:13px}.gap dd{margin:0}
+.good{border-left-color:var(--ok)}
+.res-t{width:100%;border-collapse:collapse;font-size:14px}
+.res-t th,.res-t td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+@media(max-width:759px){.res-t{display:block;overflow-x:auto}}
+/* concealer */
+.two{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:900px){.two{grid-template-columns:1fr 1fr}}
+.truth{border:2px solid var(--red);border-radius:8px;padding:12px;background:#fff6f5}
+.paper{border:2px solid var(--line);border-radius:8px;padding:12px;background:#fff}
+.maprow{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:10px;background:var(--surface)}
+.maprow .pv{display:grid;gap:6px;grid-template-columns:1fr}
+@media(min-width:760px){.maprow .pv{grid-template-columns:1fr 1fr}}
+.maprow .pv div{padding:6px 8px;border-radius:6px;background:var(--soft);font-size:14px}
+.maprow .pv .t{background:#fff0ee}
+/* handbook */
+.hbwrap{display:grid;gap:12px}
+@media(min-width:900px){.hbwrap{grid-template-columns:270px minmax(0,1fr);align-items:start}.hbnav{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}}
+.hbnav ul{list-style:none;margin:6px 0;padding:0}
+.hbnav li button{width:100%;text-align:left;border:0;background:none;min-height:44px;padding:6px 8px;border-radius:6px;font-weight:600}
+.hbnav li button[aria-current="true"]{background:var(--soft);box-shadow:inset 4px 0 0 var(--seat)}
+.hbnav li button.stub{color:var(--muted);font-weight:500}
+.hb h2{font-size:22px;margin-bottom:6px}.hb h3{font-size:17px;margin:18px 0 6px}
+.hb p,.hb li{max-width:75ch}
+.hb table{border-collapse:collapse;margin:8px 0;font-size:14px;display:block;overflow-x:auto}
+.hb th,.hb td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}.hb th{background:var(--soft)}
+.src{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:700;border:1px solid var(--muted);border-radius:4px;padding:0 6px;background:var(--soft);cursor:pointer;min-height:24px;line-height:22px}
+.src.P{border-color:var(--ok);color:var(--ok)}.src.V{border-color:var(--warn);color:var(--warn)}.src.N{border-color:var(--bad);color:var(--bad)}
+.chk{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:700;color:var(--bad)}
+.ex{border:1px solid var(--line);border-left:5px solid var(--ok);background:#f3faf5;padding:8px 14px;margin:12px 0;border-radius:0 8px 8px 0}
+.mis{border:1px solid var(--line);border-left:5px solid var(--bad);background:#fff6f5;padding:8px 14px;margin:12px 0;border-radius:0 8px 8px 0}
+.terms{border:1px solid var(--line);background:var(--soft);padding:8px 14px;margin:12px 0;border-radius:8px}
+.terms dt{font-weight:700}.terms dd{margin:0 0 6px}
+mark{background:#ffe58a}
+.flash{animation:fl 1.6s ease-out}@keyframes fl{from{background:#ffe58a}to{background:transparent}}
+.foot{margin-top:24px;font-size:13px}
+.foot summary{font-weight:700;min-height:44px;display:flex;align-items:center;cursor:pointer}
+#srclist li{margin:6px 0}#srclist a{word-break:break-all}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#17222e;color:#fff;padding:10px 16px;border-radius:8px;z-index:40;max-width:90vw;font-size:14px}
+</style>
+<footer class="foot">
+<p id="save" role="status">Saved in this browser.</p>
+<details id="sources"><summary>Sources and how far to trust them</summary>
+<p class="small">Primary means regulator or law text. Secondary means a law firm, news or another body describing the rule. Vendor means a company describing its own product or research. Links were not opened by the build. Open the primary text before you rely on a statement.</p>
+<ol id="srclist"></ol>
+</details>
+<p class="small">All content is invented practice material. Any match with a real person, firm, bank, ID or address is by chance. Practice only, not job experience and not legal advice.</p>
+</footer>
+</div>
+<script>
+"use strict";
+/* ===== core.js: shared workstation. Helpers, storage, queue, case workspace, result, concealer seat. ===== */
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function rng(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const pick = (r, a) => a[Math.floor(r() * a.length)];
+const ri = (r, lo, hi) => lo + Math.floor(r() * (hi - lo + 1));
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function fmtD(iso) { if (!iso) return ""; const p = iso.split("-").map(Number); return p[2] + " " + MON[p[1] - 1] + " " + p[0]; }
+function addDays(iso, n) { const p = iso.split("-").map(Number); return new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)).toISOString().slice(0, 10); }
+function dayDiff(a, b) { const f = s => { const p = s.split("-").map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); }; return Math.round((f(b) - f(a)) / 864e5); }
+const money = n => "PHP " + Number(n).toLocaleString("en-US");
+const hhmmss = t => new Date(t).toTimeString().slice(0, 8);
+function mmss(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function hashSeed() { let h = 2166136261; for (let i = 0; i < arguments.length; i++) { const s = String(arguments[i]); for (let j = 0; j < s.length; j++) { h ^= s.charCodeAt(j); h = Math.imul(h, 16777619); } h ^= 124; } return h >>> 0; }
+
+/* ----- storage: localStorage first, optional artifact db ----- */
+const NS = "kycdesk.v1.";
+function lsGet(k, d) { try { const v = localStorage.getItem(NS + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(NS + k, JSON.stringify(v)); } catch (e) { } }
+let DB = null;
+function saveLine(t) { const e = $("#save"); if (e) e.textContent = t; }
+function dbSave(coll, id, doc) { if (!DB) return; try { DB.collection(coll).doc(id).set(doc).then(() => saveLine("Saved to this page."), () => saveLine("Saved in this browser only.")); } catch (e) { } }
+
+/* ----- settings ----- */
+const CFG = Object.assign({ timer: false, timerMin: 20, market: "PH", seed: null, level: { d1: 2, d2: 2, d3: 2, d4: 2 }, seat: { d1: "analyst", d2: "analyst", d3: "analyst", d4: "analyst" } }, lsGet("settings", {}));
+(function () { const q = new URLSearchParams(location.search).get("seed"); if (q != null && q !== "") CFG.seed = parseInt(q, 10); if (CFG.seed == null || isNaN(CFG.seed)) CFG.seed = Math.floor(Math.random() * 1e9); const m = new URLSearchParams(location.search).get("market"); if (m) CFG.market = m; })();
+function saveCfg() { lsSet("settings", CFG); }
+
+/* ----- desks ----- */
+const DESKS = {};
+const DESK_ORDER = ["d1", "d2", "d3", "d4"];
+const DESK_META = {
+  d1: { n: 1, name: "Individual onboarding (CDD)", plain: "Check one new person's ID and details, screen them, rate the risk, decide how much diligence they need.", practise: "Spotting mismatches between documents, clearing screening hits by comparing named identifiers, and matching diligence to risk.", ch: ["ch1", "ch2", "ch4"], conc: ["ch7"], built: "Built" },
+  d2: { n: 2, name: "Business onboarding (KYB and ownership)", plain: "Check a company's papers, find the real people behind it, rate the risk.", practise: "Working out who owns 20 percent or more, directly or through other companies, and who controls the company by other means.", ch: ["ch3", "ch2"], conc: ["ch7"], built: "Planned for milestone 2" },
+  d3: { n: 3, name: "EDD file", plain: "Build the deeper file for a high-risk customer: PEP, source of funds, source of wealth, approval note.", practise: "Matching each wealth claim to evidence and writing an approval note for senior management.", ch: ["ch5"], conc: ["ch7"], built: "Planned for milestone 3" },
+  d4: { n: 4, name: "Periodic and trigger review", plain: "Compare what the file says with what the account does, then keep, raise or lower the rating.", practise: "Finding gaps between expected and actual activity and justifying a rating change with a named fact.", ch: ["ch6"], conc: ["ch7"], built: "Planned for milestone 3" }
+};
+const LEVELS = { 1: "1 Easy", 2: "2 Normal", 3: "3 Hard", 4: "4 Mixed" };
+const SEATS = { analyst: "Analyst seat", conceal: "Concealer's view" };
+const RISKY_SHARE = 0.5, SESSION = 3;
+
+/* ----- queue, cases, work ----- */
+const Q = {}, CASES = {}, WORK = {}, ATT = {};
+DESK_ORDER.forEach(d => { Q[d] = lsGet(d + ".queue", null); WORK[d] = lsGet(d + ".work", {}); ATT[d] = lsGet(d + ".attempts", []); });
+function pickV(r, level) { if (level == 1) return r() < .5 ? 0 : 1; if (level == 3) return r() < .5 ? 2 : 3; if (level == 2) { const x = r(); return x < .3 ? 0 : x < .6 ? 1 : x < .8 ? 2 : 3; } return Math.floor(r() * 4); }
+function newDesc(desk, force) {
+  const D = DESKS[desk], q = Q[desk], n = q.n++, seed = hashSeed(CFG.seed, desk, n), r = rng(seed);
+  const shapes = D.shapes, shape = (force && force.shape) || (n < 4 ? shapes[(n + (CFG.seed % 4)) % 4] : pick(r, shapes));
+  const level = (force && force.level) || CFG.level[desk] || 2;
+  const d = { id: D.prefix + "-" + (3000 + n), seed: (force && force.seed != null) ? force.seed : seed, shape, v: force && force.v != null ? force.v : pickV(r, level), risky: force && force.risky != null ? force.risky : r() < RISKY_SHARE, level, due: ri(r, -1, 5), age: ri(r, 0, 6), assigned: n < 2 ? "You" : "Unassigned", market: CFG.market };
+  return d;
+}
+function ensureQueue(desk) {
+  if (!DESKS[desk]) return;
+  if (!Q[desk] || !Array.isArray(Q[desk].items)) { Q[desk] = { n: 0, items: [] }; for (let i = 0; i < 6; i++) Q[desk].items.push(newDesc(desk)); saveQ(desk); }
+}
+function saveQ(desk) { lsSet(desk + ".queue", Q[desk]); }
+function descOf(desk, id) { return Q[desk].items.find(x => x.id === id); }
+function getCase(desk, id) { if (!CASES[id]) { const d = descOf(desk, id); if (!d) return null; CASES[id] = DESKS[desk].makeCase(d); } return CASES[id]; }
+const wkey = (id, seat) => id + "|" + seat;
+function getW(desk, id, seat, create) {
+  const k = wkey(id, seat); let w = WORK[desk][k];
+  if (!w && create) { w = WORK[desk][k] = { seat, started: Date.now(), elapsed: 0, last: Date.now(), tab: "profile", tasks: {}, docs: {}, hits: {}, screen: { run: false }, factors: {}, ov: {}, fig: {}, reason: "", dec: "", req: {}, note: "", scratch: "", audit: [], done: false, cm: {} }; }
+  return w;
+}
+let saveT = null;
+function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(flush, 300); }
+function flush() { clearTimeout(saveT); const w = curW(); if (w) accrue(w); if (S.desk && WORK[S.desk]) lsSet(S.desk + ".work", WORK[S.desk]); lsSet("draft", { view: S.view, desk: S.desk, caseId: S.caseId, hb: S.hb }); saveLine("Saved in this browser " + hhmmss(Date.now()) + "."); }
+function accrue(w) { const n = Date.now(); if (S.view === "case" && !w.done && document.visibilityState === "visible") w.elapsed += Math.min(n - w.last, 5000); w.last = n; }
+function log(txt) { const w = curW(); if (!w) return; const a = w.audit, l = a[a.length - 1]; if (l && l.x === txt) return; a.push({ t: Date.now(), x: txt }); }
+function hasWork(w) { return !!w && (w.audit.length > 1 || Object.keys(w.fig).length > 0 || !!w.reason || !!w.dec || !!w.note); }
+function statusOf(desk, desc, seat) { const w = getW(desk, desc.id, seat, false); if (w && w.done) return "Completed"; if (w) return "In progress"; return "Action required"; }
+
+/* ----- app state ----- */
+const S = { view: "home", desk: "d1", caseId: null, qtab: "all", hb: { ch: "ch0", sec: null, q: "" }, armKey: false, armNew: false, stopped: false };
+const VIEWS = {};
+const ACT = {};
+const curDeskId = () => S.desk;
+const curD = () => DESKS[S.desk];
+const curSeat = () => CFG.seat[S.desk] || "analyst";
+const curC = () => S.caseId ? getCase(S.desk, S.caseId) : null;
+const curW = () => (S.view === "case" || S.view === "result") && S.caseId ? getW(S.desk, S.caseId, curSeat(), false) : null;
+function setPath(o, path, val) { const p = path.split("."); let t = o; for (let i = 0; i < p.length - 1; i++) { if (t[p[i]] == null || typeof t[p[i]] !== "object") t[p[i]] = {}; t = t[p[i]]; } t[p[p.length - 1]] = val; }
+function getPath(o, path) { return path.split(".").reduce((a, k) => a == null ? undefined : a[k], o); }
+const bid = (path, v) => "b-" + path.replace(/[^\w]/g, "_") + (v === undefined ? "" : "__" + v);
+function toast(msg) { const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t); $("#live").textContent = msg; setTimeout(() => t.remove(), 3200); }
+
+/* ----- form-control helpers (all bound by path into the work object) ----- */
+function ta(path, w, ph, rows) { return `<textarea id="${bid(path)}" data-bind="${path}" rows="${rows || 3}" placeholder="${esc(ph || "")}">${esc(getPath(w, path) || "")}</textarea>`; }
+function num(path, w) { const v = getPath(w, path); return `<input type="number" inputmode="numeric" min="0" id="${bid(path)}" data-bind="${path}" value="${v == null ? "" : esc(v)}">`; }
+function radios(path, w, opts, cls) { const cur = getPath(w, path); return `<div class="rg ${cls || ""}" role="radiogroup">` + opts.map(o => `<label><input type="radio" name="${path}" id="${bid(path, o[0])}" data-bind="${path}" value="${esc(o[0])}" ${cur === o[0] ? "checked" : ""}> ${esc(o[1])}</label>`).join("") + `</div>`; }
+function sel(path, w, opts, first, dis) { const cur = getPath(w, path) || ""; return `<select id="${bid(path)}" data-bind="${path}" ${dis ? "disabled" : ""}>` + (first != null ? `<option value="">${esc(first)}</option>` : "") + opts.map(o => `<option value="${esc(o[0])}" ${cur === o[0] ? "selected" : ""}>${esc(o[1])}</option>`).join("") + `</select>`; }
+function chk(path, w, label) { return `<label style="display:flex;gap:8px;align-items:flex-start;font-weight:500;margin:4px 0;min-height:44px"><input type="checkbox" id="${bid(path)}" data-bind="${path}" ${getPath(w, path) ? "checked" : ""} style="width:22px;height:22px;flex:none;margin-top:8px"> <span style="padding-top:8px">${esc(label)}</span></label>`; }
+const kv = rows => `<dl class="kv">` + rows.filter(r => r[1] != null && r[1] !== "").map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join("") + `</dl>`;
+
+/* ----- labels ----- */
+const TASK_ST = [["not", "Not started"], ["prog", "In progress"], ["done", "Done"], ["info", "Needs info"]];
+const stName = v => (TASK_ST.find(x => x[0] === v) || TASK_ST[0])[1];
+const DOC_DEC = [["acc", "Accepted"], ["rej", "Not accepted"], ["more", "Need another document"]];
+const HIT_DEC = [["false", "False match (clear, with reason)"], ["possible", "Possible match (needs more info)"], ["true", "True match (escalate)"]];
+const decName = (arr, v) => (arr.find(x => x[0] === v) || ["", v || "none"])[1];
+const BANDS = ["Low", "Medium", "High"];
+const LVL = { L: "Low", M: "Medium", H: "High" };
+function bandOf(c, w) { if (w.ov && w.ov.band) return w.ov.band; return suggestBand(c, w); }
+function suggestBand(c, w) { const D = DESKS[c.desk]; let m = 0, any = false; D.factors.forEach(f => { if (f.na) return; const v = w.factors[f.id]; if (v) { any = true; m = Math.max(m, "LMH".indexOf(v)); } }); return any ? BANDS[m] : ""; }
+function allRated(c, w) { return DESKS[c.desk].factors.every(f => f.na || w.factors[f.id]); }
+function lateText(due) { return due < 0 ? `<span class="tag bad">Overdue by ${-due} day${due === -1 ? "" : "s"}</span>` : due === 0 ? `<span class="tag warn">Due today</span>` : `due in ${due} day${due === 1 ? "" : "s"}`; }
+
+/* ----- audit wording for bound changes ----- */
+function auditFor(path, val, c, w) {
+  const D = DESKS[c.desk], p = path.split(".");
+  if (p[0] === "tasks") return `Task "${(D.tasks.find(t => t.id === p[1]) || {}).name}" set to ${stName(val)}`;
+  if (p[0] === "docs" && p[2] === "dec") return `Document "${(c.docs.find(d => d.id === p[1]) || {}).type}": ${decName(DOC_DEC, val)}`;
+  if (p[0] === "hits" && p[2] === "dec") return `Screening hit "${(c.hits.find(h => h.id === p[1]) || {}).matched}": ${decName(HIT_DEC, val)}`;
+  if (p[0] === "factors") return `Risk factor "${(D.factors.find(f => f.id === p[1]) || {}).label}" set to ${LVL[val]}`;
+  if (path === "ov.band") return val ? `Band override to ${val}` : "Band override removed";
+  if (path === "dec") return `Decision selected: ${(D.decisions.find(d => d.id === val) || {}).label}`;
+  if (p[0] === "req") return `Document request ${val ? "ticked" : "unticked"}: ${(D.requests.find(r => r.id === p[1]) || {}).label}`;
+  if (p[0] === "fig" && D.figLabels && D.figLabels[p[1]]) return `Recorded "${D.figLabels[p[1]]}"`;
+  if (p[0] === "cm" && p[2] === "kind") return `Marked "${(c.pic.find(r => r.key === p[1]) || {}).label}" as ${({ match: "matches", gap: "a gap", odd: "an honest oddity" })[val]}`;
+  if (p[0] === "cm" && p[2] === "rec") return `Named the record for "${(c.pic.find(r => r.key === p[1]) || {}).label}"`;
+  return null;
+}
+
+/* ----- render pipeline ----- */
+let lastKey = "";
+function render() {
+  const a = document.activeElement, id = a && a.id, selr = a && typeof a.selectionStart === "number" ? [a.selectionStart, a.selectionEnd] : null, sy = window.scrollY;
+  document.body.setAttribute("data-seat", S.view === "case" || S.view === "result" || S.view === "queue" ? (curSeat() === "conceal" ? "conceal" : "analyst") : "analyst");
+  let html; try { html = VIEWS[S.view](); } catch (e) { console.error(e); html = `<div class="card"><h2>Something went wrong on this screen</h2><p>${esc(e.message)}</p><button class="btn" data-act="go" data-view="home">Back to home</button></div>`; }
+  $("#app").innerHTML = html;
+  const key = S.view + "|" + (S.caseId || "") + "|" + (S.view === "handbook" ? S.hb.ch : "");
+  if (key !== lastKey) { window.scrollTo(0, 0); lastKey = key; } else window.scrollTo(0, sy);
+  if (id) { const e = document.getElementById(id); if (e) { try { e.focus({ preventScroll: true }); if (selr && e.setSelectionRange) e.setSelectionRange(selr[0], selr[1]); } catch (x) { } } }
+  if (S.view === "handbook" && S.hb.sec) { const t = document.getElementById("sec-" + S.hb.sec); if (t) { t.scrollIntoView(); t.classList.remove("flash"); void t.offsetWidth; t.classList.add("flash"); } S.hb.sec = null; }
+  tick();
+}
+function go(view, o) { flush(); Object.assign(S, { armKey: false, armNew: false, stopped: false }, o || {}); S.view = view; if (view === "case" || view === "result") { const w = getW(S.desk, S.caseId, curSeat(), false); if (w) w.last = Date.now(); } render(); flush(); }
+function tick() {
+  const w = curW(), e = $("#elapsed"); if (!w || !e) return; accrue(w);
+  if (CFG.timer) { const left = CFG.timerMin * 60000 - w.elapsed; e.textContent = left > 0 ? "Time left " + mmss(left) : "Target time passed. You can keep working."; } else e.textContent = "Time on case " + mmss(w.elapsed);
+}
+setInterval(() => { if (S.view === "case") tick(); }, 1000);
+
+/* ----- queue view ----- */
+VIEWS.queue = function () {
+  const desk = S.desk, D = DESKS[desk], seat = curSeat(); ensureQueue(desk);
+  const items = Q[desk].items.map(d => ({ d, st: statusOf(desk, d, seat) }));
+  const cnt = k => k === "all" ? items.length : items.filter(x => x.st === k).length;
+  const tabs = [["Action required", "Action required"], ["In progress", "In progress"], ["Completed", "Completed"], ["all", "All"]];
+  const rows = items.filter(x => S.qtab === "all" || x.st === S.qtab);
+  const meta = DESK_META[desk];
+  return `<div class="crumb"><button class="btn ghost sm" data-act="go" data-view="home">Home</button><h1>${esc(D.name)}</h1>
+<span class="tag seat">${SEATS[seat]}</span><span class="tag mute">Level ${esc(LEVELS[CFG.level[desk]])}</span></div>
+<div class="card"><div class="row">
+<button class="btn pri" data-act="take-next">Take next case</button>
+<button class="btn" data-act="new-case">New random case</button>
+<button class="btn" data-act="hb-open" data-ch="${meta.ch[0]}">Open Handbook chapter</button>
+<div class="seatsw grow" style="min-width:260px">${seatBtns(desk)}</div></div>
+<p class="small" style="margin:8px 0 0">Due dates are fictional. Saved attempts are never changed by taking or adding cases.</p></div>
+<div class="tabs" role="tablist" aria-label="Queue status">${tabs.map(t => `<button role="tab" data-act="qtab" data-q="${t[0]}" aria-selected="${S.qtab === t[0]}">${t[1]} (${cnt(t[0])})</button>`).join("")}</div>
+${rows.length ? `<table class="rt" aria-label="Work queue"><thead><tr><th>Case ID</th><th>Customer</th><th>Case type</th><th>Risk tier</th><th>Due</th><th>Age</th><th>Status</th><th>Assigned</th></tr></thead><tbody>
+${rows.map(x => queueRow(desk, x.d, x.st, seat)).join("")}</tbody></table>` : `<div class="card">No cases in this tab.</div>`}`;
+};
+function queueRow(desk, d, st, seat) {
+  const c = getCase(desk, d.id), w = getW(desk, d.id, seat, false);
+  const tier = w && w.done ? bandOf(c, w) || "Not rated" : (w && suggestBand(c, w)) ? bandOf(c, w) : "Not rated yet";
+  const late = d.due < 0 && st !== "Completed";
+  return `<tr class="${late ? "late" : ""}"><td data-l="Case ID"><button class="linkbtn" data-act="open-case" data-id="${d.id}">${d.id}</button></td><td data-l="Customer">${esc(c.cust.name)}</td><td data-l="Case type">${esc(c.cust.caseType)}</td><td data-l="Risk tier">${esc(tier)}</td><td data-l="Due">${st === "Completed" ? "Closed" : lateText(d.due)}</td><td data-l="Age">${d.age} day${d.age === 1 ? "" : "s"}</td><td data-l="Status"><span class="tag ${st === "Completed" ? "ok" : st === "In progress" ? "seat" : "mute"}">${st}</span></td><td data-l="Assigned">${esc(d.assigned)}</td></tr>`;
+}
+function seatBtns(desk) { const s = CFG.seat[desk]; return `<button data-act="seat" data-desk="${desk}" data-seat="analyst" aria-pressed="${s === "analyst"}">Analyst seat (blue)</button><button data-act="seat" data-desk="${desk}" data-seat="conceal" aria-pressed="${s === "conceal"}">Concealer's view (red)</button>`; }
+
+/* ----- case view ----- */
+function startCase(desk, id) {
+  S.desk = desk; S.caseId = id; const seat = CFG.seat[desk]; const w = getW(desk, id, seat, true);
+  if (!w.audit.length) { w.audit.push({ t: Date.now(), x: "Case opened in the " + SEATS[seat] }); }
+  if (w.done) go("result", {}); else go("case", {});
+}
+VIEWS.case = function () {
+  const c = curC(), D = curD(), w = getW(S.desk, S.caseId, curSeat(), true);
+  if (!c) return `<div class="card">Case not found. <button class="btn" data-act="go" data-view="queue">Back to the queue</button></div>`;
+  const conceal = curSeat() === "conceal";
+  const bar = `<div class="cwbar"><button class="btn ghost sm" data-act="go" data-view="queue">Back to queue</button><b class="grow" style="font-size:17px">${c.id} <span class="small">${esc(c.cust.name)}</span></b>
+<span class="small" id="elapsed" aria-live="off"></span>
+<div class="seatsw" style="min-width:280px">${seatBtns(S.desk)}</div>
+<button class="btn sm" data-act="hb-open" data-ch="${(conceal ? D.hbConceal : D.hbMain)}" data-from="case">Handbook</button>
+<button class="btn sm" data-act="swap-case">${S.armNew ? "Press again to swap this case" : "New random case"}</button></div>`;
+  return bar + `<div class="cw"><div class="split">${conceal ? concealPanes(c, w, D) : analystPanes(c, w, D)}</div></div>`;
+};
+function strip(c, w) {
+  const u = c.cust, rate = w.done || suggestBand(c, w) ? bandOf(c, w) || "Not rated yet" : "Not rated yet";
+  return `<section class="card strip" aria-label="Customer"><h2>${esc(u.name)}</h2><p class="small" style="margin:0 0 8px">${esc(u.caseType)}</p><dl>
+<dt>Customer type</dt><dd>${esc(u.type)}</dd><dt>Customer ID</dt><dd>${esc(u.custId)}</dd><dt>Onboarding date</dt><dd>${esc(fmtD(u.onboard))}</dd>
+<dt>Declared purpose</dt><dd>${esc(u.purpose)}</dd><dt>Product requested</dt><dd>${esc(u.product)}</dd><dt>Branch or channel</dt><dd>${esc(u.channel)}</dd>
+<dt>Current rating</dt><dd>${esc(rate)}</dd><dt>Prior rating</dt><dd>${esc(u.prior)}</dd><dt>Prior cases</dt><dd>${u.priorCases}</dd><dt>Reports filed</dt><dd>${u.reports}</dd></dl></section>`;
+}
+const LOCK = `<svg class="lockic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z" fill="currentColor"/></svg>`;
+function locked(D, t, w) { return (t.needs || []).filter(n => w.tasks[n] !== "done"); }
+function taskList(c, w, D) {
+  const nd = D.tasks.filter(t => w.tasks[t.id] === "done").length, open = S.tasksOpen == null ? window.innerWidth >= 1000 : S.tasksOpen;
+  return `<details class="card" id="tasks" aria-label="Task checklist" ${open ? "open" : ""}><summary><h2 style="display:inline">Tasks (${nd} of ${D.tasks.length} done)</h2></summary><p class="small" style="margin:6px 0 4px">You mark each task yourself.</p><ul class="tasks">` + D.tasks.map(t => {
+    const lk = locked(D, t, w), st = w.tasks[t.id] || "not";
+    return `<li><div class="tn">${lk.length ? LOCK : ""}<span>${esc(t.name)}</span></div>${lk.length ? `<div class="need">Locked until done: ${lk.map(n => esc(D.tasks.find(x => x.id === n).name)).join(", ")}</div>` : ""}
+<label class="sr" for="${bid("tasks." + t.id)}">Status of ${esc(t.name)}</label>${sel("tasks." + t.id, w, TASK_ST.filter(x => !(lk.length && x[0] === "done")), null, false)}</li>`;
+  }).join("") + `</ul></details>`;
+}
+function analystPanes(c, w, D) {
+  const tabs = D.tabs, cur = tabs.includes(w.tab) ? w.tab : tabs[0];
+  return `<div class="pane l">${strip(c, w)}${taskList(c, w, D)}</div>
+<div class="pane c"><div class="tabs" role="tablist" aria-label="Case tabs">${tabs.map(t => `<button role="tab" id="tab-${t}" data-act="tab" data-tab="${t}" aria-selected="${t === cur}">${TAB_NAME[t]}</button>`).join("")}</div>
+<section class="card panel" role="tabpanel" aria-labelledby="tab-${cur}">${TABS[cur](c, w, D)}</section></div>
+<div class="pane r">${decisionPanel(c, w, D)}${dock(c, w, D)}</div>`;
+}
+const TAB_NAME = { profile: "Profile", documents: "Documents", ownership: "Ownership", screening: "Screening", risk: "Risk", activity: "Activity", notes: "Notes" };
+const TABS = {};
+TABS.profile = function (c, w, D) {
+  return `<h2>Profile: application as submitted</h2>${kv(c.form)}<h3>Desk rules (this practice institution; invented)</h3><ol>${c.rules.map(r => `<li>${esc(r)}</li>`).join("")}</ol>
+<p class="small">Case date for this file: <b>${esc(fmtD(c.today))}</b>. Every date in this case is counted from it.</p>`;
+};
+function docCard(c, d, w, readOnly) {
+  const dw = w.docs[d.id] || {}, open = dw.opened || readOnly;
+  const head = `<header><b>${esc(d.type)}</b><span class="small">${esc(d.issuer)}</span>${!readOnly ? (open ? `<span class="tag ok">Opened</span>` : `<button class="btn sm" data-act="open-doc" data-id="${d.id}">Open document</button>`) : ""}</header>`;
+  if (!open) return `<article class="doc" id="doc-${d.id}">${head}</article>`;
+  const rows = [["Type", d.type], ["Issuer", d.issuer], ["Number", d.number], ["Name as printed", d.name], [d.dobLabel || "Date of birth", d.dob ? fmtD(d.dob) : null], ["Issued", d.issued ? fmtD(d.issued) : null], ["Expiry", d.expiry ? fmtD(d.expiry) : (d.noExpiry ? "No expiry printed" : null)], ["Address", d.address]].concat(d.extra || []);
+  const dec = readOnly ? "" : `<h3>Your decision on this document</h3>${radios("docs." + d.id + ".dec", w, DOC_DEC)}<label for="${bid("docs." + d.id + ".reason")}">Reason (type it yourself)</label>${ta("docs." + d.id + ".reason", w, "What you compared and why", 2)}`;
+  return `<article class="doc" id="doc-${d.id}">${head}<div class="body">${kv(rows)}<div class="imgnote"><b>Image note:</b> ${esc(d.note)}</div>${dec}</div></article>`;
+}
+TABS.documents = function (c, w, D) {
+  return `<h2>Documents in the file</h2><p class="small">Open a document to read it. Invented numbers start with XX.</p>${c.docs.map(d => docCard(c, d, w, false)).join("")}`;
+};
+TABS.screening = function (c, w, D) {
+  const run = w.screen.run;
+  if (!run) return `<h2>Screening</h2><p>Screening has not been run for this customer.</p><button class="btn pri" data-act="run-screen">Run screening on the customer name</button>`;
+  const id = c.ident;
+  return `<h2>Screening results</h2><p>${c.hits.length ? `${c.hits.length} possible match${c.hits.length === 1 ? "" : "es"} returned.` : "No hits were returned for this name."} A possible match is not a confirmed match.</p>
+<div class="callout"><b>Customer on file</b>: date of birth ${esc(fmtD(id.dob))}, nationality ${esc(id.nat)}, place ${esc(id.place)}, role ${esc(id.role)}.</div>
+<div class="hits">${c.hits.map(h => hitCard(c, h, w)).join("")}</div>`;
+};
+function hitCard(c, h, w) {
+  const hw = w.hits[h.id] || {}, op = hw.opened;
+  return `<article class="hit"><div class="hh"><b>${esc(h.matched)}</b><span class="row"><span class="tag mute">${esc(h.list)}</span><span class="tag ${h.strength === "Strong" ? "bad" : h.strength === "Medium" ? "warn" : "mute"}">Match strength: ${esc(h.strength)}</span></span></div>
+<div class="hb">${op ? `<table class="cmp"><tr><th>Identifier</th><th>List entry</th><th>Customer on file</th></tr>
+<tr><td>Date of birth</td><td>${esc(h.dob)}</td><td>${esc(fmtD(c.ident.dob))}</td></tr><tr><td>Nationality</td><td>${esc(h.nat)}</td><td>${esc(c.ident.nat)}</td></tr>
+<tr><td>Place</td><td>${esc(h.place)}</td><td>${esc(c.ident.place)}</td></tr><tr><td>Role</td><td>${esc(h.role)}</td><td>${esc(c.ident.role)}</td></tr></table>
+<p class="small">Source: ${esc(h.src)}. ${esc(h.note)}</p>
+<h3>Your disposition</h3>${radios("hits." + h.id + ".dec", w, HIT_DEC)}
+<label for="${bid("hits." + h.id + ".reason")}">Reason: name the identifiers you compared</label>${ta("hits." + h.id + ".reason", w, "Which identifiers matched or did not, and what that means", 3)}`
+      : `<button class="btn sm" data-act="open-hit" data-id="${h.id}">Open this hit</button>`}</div></article>`;
+}
+TABS.risk = function (c, w, D) {
+  const groups = [["customer", "Customer"], ["geo", "Geography"], ["product", "Product or service"], ["channel", "Delivery channel"]];
+  const sug = suggestBand(c, w), cur = bandOf(c, w);
+  return `<h2>Risk rating</h2><p class="small">Rule used by this tool: the highest single factor sets the suggested band. You pick every factor yourself. You may override the band, but you must type a reason.</p>` +
+    groups.map(g => `<div class="fgroup"><h3>${g[1]}</h3>` + D.factors.filter(f => f.g === g[0]).map(f => f.na ? `<div class="frow"><span>${esc(f.label)}</span><span class="small">Not applicable for this customer type</span></div>` : `<div class="frow"><span id="fl-${f.id}">${esc(f.label)}</span>${radios("factors." + f.id, w, [["L", "Low"], ["M", "Medium"], ["H", "High"]], "seg")}</div>`).join("") + `</div>`).join("") +
+    `<div class="band" aria-live="polite">${sug ? `Suggested band from your picks: <b>${sug}</b>` : "Suggested band: pick the factors first."}${w.ov.band ? ` &middot; Your band after override: <b>${esc(w.ov.band)}</b>` : ""}</div>
+<h3>Override (optional)</h3><label for="${bid("ov.band")}">Override the band</label>${sel("ov.band", w, BANDS.map(b => [b, b]), "No override")}
+${w.ov.band ? `<label for="${bid("ov.reason")}">Reason for the override (required)</label>${ta("ov.reason", w, "Which record or fact justifies a different band", 3)}` : ""}`;
+};
+TABS.notes = function (c, w, D) {
+  const a = w.audit.slice(), all = a.length <= 8 || w.showAudit;
+  return `<h2>Working notes and audit trail</h2><label for="${bid("scratch")}">Working notes (for you; not part of the file)</label>${ta("scratch", w, "Scratch space", 4)}
+<h3>Audit trail</h3><ul class="audit" aria-label="Audit trail">${(all ? a : a.slice(-8)).map(e => `<li><time>${hhmmss(e.t)}</time>${esc(e.x)}</li>`).join("")}</ul>${all ? "" : `<button class="btn sm" data-act="audit-all">Show all ${a.length} entries</button>`}`;
+};
+
+/* decision panel + dock */
+function decisionPanel(c, w, D) {
+  const hold = w.dec === "hold";
+  return `<section class="card" aria-label="Decision panel"><h2>Figures and findings you recorded</h2>${D.findings(c, w)}
+<label for="${bid("reason")}">Reason for your decision (type it yourself)</label>${ta("reason", w, "State the fact or record that drives the decision", 4)}
+<h3>Decision</h3><div class="rg" style="flex-direction:column" role="radiogroup" aria-label="Decision">${D.decisions.map(d => `<label><input type="radio" name="dec" id="${bid("dec", d.id)}" data-bind="dec" value="${d.id}" ${w.dec === d.id ? "checked" : ""}> ${esc(d.label)}</label>`).join("")}</div>
+${hold ? `<h3>Documents to request (name which)</h3>${D.requests.map(r => chk("req." + r.id, w, r.label)).join("")}` : ""}
+<label for="${bid("note")}">Case note for the file</label><p class="small" style="margin:0 0 4px">Structure: what I checked, what I found, what I decided, why.</p>${ta("note", w, "What I checked: ... What I found: ... What I decided: ... Why: ...", 5)}</section>`;
+}
+function dock(c, w, D) {
+  const todo = D.todo(c, w), can = !!w.dec && !!(w.reason || "").trim();
+  return `<div class="dock" id="dock"><div class="row"><button class="btn pri grow" id="submit" data-act="submit" ${can ? "" : "disabled"}>Submit case</button></div>
+<p class="small" style="margin:4px 0 0">${can ? "You can submit now. Missing items will be named on the result screen." : "To submit, choose a decision and type a reason."}</p>
+<details><summary>Still to do (${todo.length})</summary><ul>${todo.map(t => `<li>${esc(t)}</li>`).join("") || "<li>Nothing left on the list.</li>"}</ul></details></div>`;
+}
+function refreshDock() { const c = curC(), w = curW(); if (!c || !w || curSeat() === "conceal") return concealDockRefresh(); const e = $("#dock"); if (e) { const open = e.querySelector("details").open; e.outerHTML = dock(c, w, curD()); if (open) $("#dock details").open = true; } }
+
+/* ----- concealer seat ----- */
+const CM_KINDS = [["match", "Matches"], ["gap", "Gap"], ["odd", "Honest oddity"]];
+function concealPanes(c, w, D) {
+  return `<div class="pane l">${strip(c, w)}<section class="card"><h2>How this seat works</h2><p class="small">You see the true picture and the paper file side by side. Mark each field: it matches, it is a gap, or it is an honest oddity (strange, but a document explains it). For each gap, name the record that would show it. You do not build or change anything. The key appears after you submit.</p></section></div>
+<div class="pane c"><section class="card"><h2>True picture and paper file</h2>
+<details><summary class="btn sm" style="display:inline-flex">Show the paper file documents</summary><div style="margin-top:8px">${c.docs.map(d => docCard(c, d, w, true)).join("")}</div></details></section>
+${c.pic.map(r => mapRow(c, r, w, D)).join("")}</div>
+<div class="pane r"><section class="card" aria-label="Your mapping"><h2>Your mapping</h2><div id="cmsum">${cmSummary(c, w)}</div>
+<label for="${bid("note")}">Your note (optional)</label>${ta("note", w, "Anything you want to remember about this file", 3)}</section><div id="cdock">${cDock(c, w)}</div></div>`;
+}
+function mapRow(c, r, w, D) {
+  const m = (w.cm[r.key] || {}), isGap = m.kind === "gap";
+  return `<article class="maprow" id="row-${r.key}"><h3 style="margin:0 0 6px">${esc(r.label)}</h3>
+<div class="pv"><div><b>Paper file says</b><br>${esc(r.paper)}</div><div class="t"><b>True picture</b><br>${esc(r.tr)}</div></div>
+${radios("cm." + r.key + ".kind", w, CM_KINDS)}
+${isGap ? `<label for="${bid("cm." + r.key + ".rec")}">Which record would show this gap?</label>${sel("cm." + r.key + ".rec", w, D.records.map(x => [x.id, x.label]), "Choose a record")}` : ""}</article>`;
+}
+function cmSummary(c, w) { const n = c.pic.length, m = c.pic.filter(r => w.cm[r.key] && w.cm[r.key].kind).length, g = c.pic.filter(r => w.cm[r.key] && w.cm[r.key].kind === "gap"); return `<p>${m} of ${n} fields marked. ${g.length} marked as gaps.</p>`; }
+function cDock(c, w) {
+  const left = c.pic.filter(r => !(w.cm[r.key] && w.cm[r.key].kind)), noRec = c.pic.filter(r => w.cm[r.key] && w.cm[r.key].kind === "gap" && !w.cm[r.key].rec);
+  return `<div class="dock" id="dockc"><button class="btn pri" style="width:100%" id="submit" data-act="submit" ${left.length ? "disabled" : ""}>Submit mapping</button>
+<details><summary>Still to do (${left.length + noRec.length})</summary><ul>${left.map(r => `<li>Mark "${esc(r.label)}"</li>`).join("")}${noRec.map(r => `<li>Name the record for the gap in "${esc(r.label)}"</li>`).join("")}${left.length + noRec.length ? "" : "<li>Nothing left on the list.</li>"}</ul></details></div>`;
+}
+function concealDockRefresh() { const c = curC(), w = curW(); if (!c || !w) return; const d = $("#cdock"); if (d) { const o = d.querySelector("details").open; d.innerHTML = cDock(c, w); if (o) d.querySelector("details").open = true; } const s = $("#cmsum"); if (s) s.innerHTML = cmSummary(c, w); }
+function concealJudge(c, w, D) {
+  const G = [], Strong = [], rows = [], found = [], missed = [], wrongOdd = [], badRec = [], falseAlarm = [];
+  c.pic.forEach(r => {
+    const m = w.cm[r.key] || {}, recOk = (r.rec || []).includes(m.rec), names = (r.rec || []).map(x => (D.records.find(y => y.id === x) || {}).label).join(" or ");
+    if (r.kind === "gap") {
+      if (m.kind === "gap") { found.push(r); if (recOk) Strong.push(`${r.label}: gap found and the right record named (${names}).`); else { badRec.push(r); G.push({ tag: "rec-" + r.key, field: r.label + ", record", expected: names, did: m.rec ? (D.records.find(y => y.id === m.rec) || {}).label : "No record named", why: "A gap is only useful if you can say which record shows it. " + r.why, sec: r.sec }); } }
+      else { missed.push(r); G.push({ tag: "miss-" + r.key, field: r.label, expected: "Gap. Paper says: " + r.paper + " True picture: " + r.tr, did: m.kind === "odd" ? "Marked as an honest oddity" : "Marked as matching", why: r.why + " Shown by: " + names + ".", sec: r.sec }); }
+    } else if (r.kind === "odd") {
+      if (m.kind === "odd") Strong.push(`${r.label}: you saw it looks strange but is explained, and did not call it a gap.`);
+      else if (m.kind === "gap") { wrongOdd.push(r); G.push({ tag: "odd-" + r.key, field: r.label, expected: "Honest oddity. " + r.tr, did: "Marked as a gap", why: "Marking an honest oddity as a gap is an error. " + r.why, sec: r.sec }); }
+      else G.push({ tag: "odd-" + r.key, field: r.label, expected: "Honest oddity. " + r.tr, did: "Marked as matching", why: "It looks strange but a document explains it. Naming the explanation shows you read the file. " + r.why, sec: r.sec });
+    } else {
+      if (m.kind === "match") Strong.push(`${r.label}: paper and true picture agree and you said so.`);
+      else { falseAlarm.push(r); G.push({ tag: "false-" + r.key, field: r.label, expected: "Matches. " + r.tr, did: m.kind === "gap" ? "Marked as a gap" : "Marked as an honest oddity", why: "Paper and true picture agree here, so there is nothing to expose.", sec: r.sec }); }
+    }
+    rows.push({ field: r.label, expected: r.kind === "gap" ? "Gap (shown by: " + names + ")" : r.kind === "odd" ? "Honest oddity" : "Matches", did: ({ match: "Matches", gap: "Gap" + (m.rec ? " (" + ((D.records.find(y => y.id === m.rec) || {}).label || "") + ")" : ""), odd: "Honest oddity" })[m.kind] || "Not marked", ok: !G.some(g => g.tag.endsWith("-" + r.key)) });
+  });
+  return { strong: Strong, gaps: G, rows, found, missed, wrongOdd, badRec, falseAlarm, truthText: c.truth.text, read: (D.hbConcealRead || []).concat([{ sec: c.pic.length ? c.pic[0].sec : "ch1-check", label: "The desk chapter" }]) };
+}
+
+/* ----- submit and result ----- */
+ACT.submit = function () {
+  const c = curC(), w = curW(), D = curD(); if (!w || w.done) return;
+  if (curSeat() === "conceal") { if (c.pic.some(r => !(w.cm[r.key] && w.cm[r.key].kind))) return; }
+  else if (!w.dec || !(w.reason || "").trim()) return;
+  accrue(w); log("Submitted"); w.done = true; w.submittedAt = Date.now();
+  const res = curSeat() === "conceal" ? concealJudge(c, w, D) : D.judge(c, w);
+  const att = { id: "a" + Date.now() + Math.floor(Math.random() * 1000), t: Date.now(), desk: S.desk, seat: curSeat(), caseId: c.id, shape: c.shape, v: c.v, risky: c.risky, level: c.level, strong: res.strong.length, gaps: res.gaps.map(g => g.tag) };
+  if (curSeat() === "conceal") att.c = { found: res.found.length, missed: res.missed.map(r => r.key), wrongOdd: res.wrongOdd.length, falseAlarm: res.falseAlarm.length };
+  ATT[S.desk].push(att); lsSet(S.desk + ".attempts", ATT[S.desk]); dbSave("attempts", att.id, att);
+  const d = descOf(S.desk, c.id); if (d && d.assigned !== "You") d.assigned = "You"; saveQ(S.desk);
+  go("result", {});
+};
+VIEWS.result = function () {
+  const c = curC(), w = curW(), D = curD(), conceal = curSeat() === "conceal"; if (!c || !w) return `<div class="card">No result to show.</div>`;
+  const res = conceal ? concealJudge(c, w, D) : D.judge(c, w);
+  const doneCount = ATT[S.desk].filter(a => a.seat === curSeat()).length;
+  return `<div class="crumb"><button class="btn ghost sm" data-act="go" data-view="queue">Back to queue</button><h1>Result for ${c.id}</h1><span class="tag seat">${SEATS[curSeat()]}</span><div class="seatsw" style="min-width:280px" aria-label="Open this case in a seat">${seatBtns(S.desk)}</div></div>
+<section class="card"><h2>What you did well</h2>${res.strong.length ? `<ul>${res.strong.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : "<p>Nothing on the key was fully matched this time. The gaps below say exactly where to look.</p>"}</section>
+<section class="card"><h2>Gaps, named exactly (${res.gaps.length})</h2>${res.gaps.length ? res.gaps.map(g => `<div class="gap"><b>${esc(g.field)}</b><dl><dt>Expected</dt><dd>${esc(g.expected)}</dd><dt>You did</dt><dd>${esc(g.did)}</dd><dt>Why it matters</dt><dd>${esc(g.why)}</dd><dt>Read</dt><dd>${g.sec ? `<button class="linkbtn" data-act="hb-open" data-ch="${g.sec.split("-")[0]}" data-sec="${g.sec}" data-from="result">${esc(hbSecTitle(g.sec))}</button>` : ""}</dd></dl></div>`).join("") : "<p>No gaps against the key.</p>"}</section>
+${conceal ? `<section class="card"><h2>Counts</h2>${kv([["Gaps found", res.found.length], ["Gaps missed", res.missed.length], ["Honest oddities wrongly marked as gaps", res.wrongOdd.length], ["Matching fields marked as gaps", res.falseAlarm.length], ["Gaps found with the wrong record", res.badRec.length]])}</section>` : ""}
+<section class="card"><h2>Your answers against the key, field by field</h2><table class="res-t"><thead><tr><th>Field</th><th>Expected</th><th>You</th><th></th></tr></thead><tbody>${res.rows.map(r => `<tr><td>${esc(r.field)}</td><td>${esc(r.expected)}</td><td>${esc(r.did)}</td><td>${r.ok ? '<span class="tag ok">Matches key</span>' : '<span class="tag bad">Gap</span>'}</td></tr>`).join("")}</tbody></table></section>
+${res.tasks ? `<section class="card"><h2>Tasks: what you marked against what was checked</h2><table class="res-t"><thead><tr><th>Task</th><th>You marked</th><th>What the record shows</th></tr></thead><tbody>${res.tasks.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(t.marked)}</td><td>${esc(t.note)}${t.flag ? ` <span class="tag bad">Mismatch</span>` : ""}</td></tr>`).join("")}</tbody></table></section>` : ""}
+${res.auditNotes && res.auditNotes.length ? `<section class="card"><h2>What your audit trail shows</h2><ul>${res.auditNotes.map(a => `<li>${esc(a)}</li>`).join("")}</ul></section>` : ""}
+${res.review ? `<section class="card"><h2>Second review</h2><p>${esc(res.review)}</p></section>` : ""}
+<section class="card"><h2>What the case truth was</h2><p>${esc(res.truthText)}</p></section>
+<section class="card"><h2>Read in the Handbook</h2><ul>${(res.read || []).map(r => `<li><button class="linkbtn" data-act="hb-open" data-ch="${r.sec.split("-")[0]}" data-sec="${r.sec}" data-from="result">${esc(hbSecTitle(r.sec))}</button></li>`).join("")}</ul></section>
+<section class="card"><h2>Answer key</h2>${S.armKey === 2 ? D.key(c) : `<p class="small">The key shows every expected answer for this case. It needs two presses.</p><button class="btn" data-act="key">${S.armKey === 1 ? "Press again to show the answer key" : "Show answer key"}</button>`}</section>
+<section class="card"><h2>What next? Your choice.</h2><div class="row"><button class="btn pri" data-act="one-more">One more case on this desk</button><button class="btn" data-act="go" data-view="home">A different desk</button><button class="btn" data-act="go" data-view="queue">Back to the queue</button><button class="btn" data-act="stop">Stop for now</button></div>
+${doneCount >= SESSION ? `<p class="small">You have finished ${doneCount} cases on this desk and seat. Stopping here is fine.</p>` : ""}${S.stopped ? `<p class="callout">Saved. Your history is on the <button class="linkbtn" data-act="go" data-view="score">Scorecard</button>. Close the page whenever you like.</p>` : ""}</section>`;
+};
+
+/* ----- scorecard ----- */
+VIEWS.score = function () {
+  const card = (d, seat) => {
+    const A = ATT[d].filter(a => a.seat === seat), D = DESK_META[d];
+    if (!A.length) return `<section class="card"><h3>${esc(D.name)}: ${SEATS[seat]}</h3><p class="small">No attempts yet.</p></section>`;
+    const tags = {}; A.forEach(a => a.gaps.forEach(g => { const k = g.replace(/-.*$/, "") ; tags[k] = (tags[k] || 0) + 1; }));
+    const rep = Object.keys(tags).filter(k => tags[k] >= 2).sort((a, b) => tags[b] - tags[a]);
+    const strong = A.reduce((s, a) => s + a.strong, 0);
+    if (seat === "conceal") {
+      const f = A.reduce((s, a) => s + a.c.found, 0), m = A.reduce((s, a) => s + a.c.missed.length, 0), o = A.reduce((s, a) => s + a.c.wrongOdd, 0), mt = {}; A.forEach(a => a.c.missed.forEach(k => mt[k] = (mt[k] || 0) + 1));
+      const rm = Object.keys(mt).filter(k => mt[k] >= 2);
+      return `<section class="card"><h3>${esc(D.name)}: ${SEATS[seat]}</h3>${kv([["Attempts", A.length], ["Gaps found", f], ["Gaps missed", m], ["Honest oddities wrongly marked", o], ["Repeated misses by type", rm.length ? rm.map(k => k + " (" + mt[k] + ")").join(", ") : "None repeated yet"]])}</section>`;
+    }
+    return `<section class="card"><h3>${esc(D.name)}: ${SEATS[seat]}</h3>${kv([["Attempts", A.length], ["Points matched on the key", strong], ["Repeated gaps", rep.length ? rep.map(k => (GAP_TAGS[k] || k) + " (" + tags[k] + ")").join(", ") : "None repeated yet"]])}</section>`;
+  };
+  return `<div class="crumb"><h1>Scorecard</h1></div><p class="small">No points, no streaks. Each desk and seat keeps its own history in this browser.</p>${DESK_ORDER.filter(d => DESKS[d]).map(d => card(d, "analyst") + card(d, "conceal")).join("")}`;
+};
+const GAP_TAGS = { doc: "Document decision", docreason: "Missing document reason", fields: "Field comparison", fig: "Recorded figures", occ: "Occupation fit", hit: "Screening disposition", hitreason: "Screening reason without identifiers", factor: "Risk factor pick", band: "Band", override: "Override reason", dec: "Decision", rdd: "Reduced due diligence rule", req: "Documents requested", reason: "Decision reason", single: "Deciding on one fact", note: "Case note", task: "Task marked Done without the work", screen: "Screening not run" };
+
+/* ----- settings ----- */
+VIEWS.settings = function () {
+  return `<div class="crumb"><h1>Settings</h1></div><section class="card"><h2>Timer</h2><p class="small">Off by default. Time on a case is always shown quietly. The timer is a target only; nothing stops when it ends.</p>
+<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="set-timer" ${CFG.timer ? "checked" : ""} style="width:22px;height:22px"> Timer mode</label>
+<label for="set-min">Target minutes per case</label><input type="number" id="set-min" min="5" max="90" value="${CFG.timerMin}"></section>
+<section class="card"><h2>Name pool</h2><label for="set-market">Customers</label><select id="set-market"><option value="PH" ${CFG.market === "PH" ? "selected" : ""}>Philippine names only (default)</option><option value="PHX" ${CFG.market === "PHX" ? "selected" : ""}>Philippine names and some non-resident foreign customers</option></select>
+<p class="small">Applies to cases created from now on. Cases already in a queue keep their names.</p></section>
+<section class="card"><h2>Case seed</h2><p class="small">Cases are seeded so a run can be repeated. Current seed: <b>${CFG.seed}</b>. Open the page with ?seed=NUMBER to repeat a queue from a clean browser.</p></section>`;
+};
+
+/* ----- events ----- */
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act]"); if (!b || b.disabled) return; const f = ACT[b.dataset.act]; if (f) { ev.preventDefault(); f(b, ev); }
+});
+document.addEventListener("input", ev => {
+  const e = ev.target; if (e.id === "set-min") { CFG.timerMin = Math.max(5, Math.min(90, parseInt(e.value, 10) || 20)); saveCfg(); return; }
+  if (e.id === "hb-q") { S.hb.q = e.value; hbSearchRefresh(); return; }
+  if (!e.dataset || !e.dataset.bind) return; const w = curW(); if (!w || w.done) return;
+  if (e.type === "radio" || e.type === "checkbox" || e.tagName === "SELECT") return;
+  setPath(w, e.dataset.bind, e.value); if (e.dataset.bind.startsWith("fig.")) log("Recorded " + (curD().figLabels[e.dataset.bind.split(".")[1]] || "a figure"));
+  refreshDock(); scheduleSave();
+});
+document.addEventListener("change", ev => {
+  const e = ev.target;
+  if (e.id === "set-timer") { CFG.timer = e.checked; saveCfg(); return; }
+  if (e.id === "set-market") { CFG.market = e.value; saveCfg(); return; }
+  if (!e.dataset || !e.dataset.bind) return; const w = curW(), c = curC(); if (!w || w.done) return;
+  if (e.tagName === "TEXTAREA" || e.type === "text" || e.type === "number") return; /* typed values are saved by the input handler; a re-render here would swallow the click that caused the blur */
+  let v = e.type === "checkbox" ? e.checked : e.value, path = e.dataset.bind;
+  if (path.startsWith("tasks.") && v === "done") { const D = curD(), t = D.tasks.find(x => x.id === path.split(".")[1]); if (locked(D, t, w).length) { toast("That task is locked until the tasks it needs are Done."); render(); return; } }
+  setPath(w, path, v); const a = auditFor(path, v, c, w); if (a) log(a);
+  if (path.startsWith("factors.")) { const s = suggestBand(c, w); log("Suggested band is now " + s); }
+  render(); scheduleSave();
+});
+document.addEventListener("toggle", ev => { if (ev.target.id === "tasks") S.tasksOpen = ev.target.open; }, true);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); else { const w = curW(); if (w) w.last = Date.now(); } });
+window.addEventListener("pagehide", flush);
+
+ACT.go = (b) => go(b.dataset.view, b.dataset.desk ? { desk: b.dataset.desk } : {});
+ACT.qtab = (b) => { S.qtab = b.dataset.q; render(); };
+ACT.tab = (b) => { const w = curW(); w.tab = b.dataset.tab; render(); scheduleSave(); };
+ACT.seat = (b) => { const d = b.dataset.desk; CFG.seat[d] = b.dataset.seat; saveCfg(); if (S.view === "case" || S.view === "result") { S.desk = d; if (S.view === "result" || S.view === "case") { const w = getW(d, S.caseId, CFG.seat[d], true); if (!w.audit.length) w.audit.push({ t: Date.now(), x: "Case opened in the " + SEATS[CFG.seat[d]] }); S.view = w.done ? "result" : "case"; } } render(); flush(); };
+ACT["open-case"] = (b) => startCase(S.desk, b.dataset.id);
+ACT["open-doc"] = (b) => { const w = curW(), c = curC(), d = c.docs.find(x => x.id === b.dataset.id); (w.docs[d.id] = w.docs[d.id] || {}).opened = true; log("Opened document: " + d.type); render(); scheduleSave(); };
+ACT["open-hit"] = (b) => { const w = curW(), c = curC(), h = c.hits.find(x => x.id === b.dataset.id); (w.hits[h.id] = w.hits[h.id] || {}).opened = true; log("Opened screening hit: " + h.matched); render(); scheduleSave(); };
+ACT["run-screen"] = () => { const w = curW(); w.screen.run = true; log("Screening run on the customer name"); render(); scheduleSave(); };
+ACT["audit-all"] = () => { curW().showAudit = true; render(); };
+ACT["take-next"] = () => {
+  const desk = S.desk, seat = curSeat(); ensureQueue(desk); const open = Q[desk].items.filter(d => statusOf(desk, d, seat) !== "Completed");
+  let pickd = open.filter(d => d.assigned === "Unassigned").sort((a, b) => a.due - b.due)[0] || open.sort((a, b) => a.due - b.due)[0];
+  if (!pickd) { pickd = newDesc(desk); Q[desk].items.push(pickd); }
+  pickd.assigned = "You"; saveQ(desk); startCase(desk, pickd.id);
+};
+ACT["new-case"] = () => { const d = newDesc(S.desk); Q[S.desk].items.push(d); saveQ(S.desk); startCase(S.desk, d.id); };
+ACT["one-more"] = () => { const d = newDesc(S.desk); Q[S.desk].items.push(d); saveQ(S.desk); startCase(S.desk, d.id); };
+ACT.stop = () => { S.stopped = true; render(); flush(); };
+ACT.key = () => { S.armKey = S.armKey === 1 ? 2 : 1; render(); };
+ACT["swap-case"] = () => {
+  const desk = S.desk, w = curW();
+  if (hasWork(w) && !S.armNew) { S.armNew = true; render(); return; }
+  const old = S.caseId, nd = newDesc(desk); const i = Q[desk].items.findIndex(x => x.id === old);
+  if (i >= 0 && !(w && w.done)) { const keepWork = hasWork(w); if (!keepWork) Q[desk].items.splice(i, 1); else { Q[desk].items[i].assigned = "You"; } }
+  Q[desk].items.push(nd); saveQ(desk); S.armNew = false; startCase(desk, nd.id);
+};
+ACT["hb-open"] = (b) => { if (b.dataset.from) S.hb.from = b.dataset.from; else if (S.view !== "handbook") S.hb.from = null; hbOpen(b.dataset.ch || S.hb.ch, b.dataset.sec || null); };
+ACT.src = (b) => { const d = $("#sources"); d.open = true; const ids = (b.dataset.src || "").split(",").filter(Boolean); const t = ids.length ? document.getElementById("src-" + ids[0]) : d; if (t) { t.scrollIntoView(); ids.forEach(i => { const e = document.getElementById("src-" + i); if (e) { e.classList.remove("flash"); void e.offsetWidth; e.classList.add("flash"); } }); } };
+
+/* ----- boot ----- */
+window.KYC = { S, CFG, DESKS, Q, WORK, ATT, getCase, newDesc, startCase, go, render, flush, judge: (id) => { const c = getCase(S.desk, id), w = getW(S.desk, id, curSeat(), false); return curSeat() === "conceal" ? concealJudge(c, w, DESKS[S.desk]) : DESKS[S.desk].judge(c, w); }, open: function (desk, force) { ensureQueue(desk); const d = newDesc(desk, force); Q[desk].items.push(d); saveQ(desk); startCase(desk, d.id); return d.id; } };
+
+/* ===== names.js: per-market name pools and invented places. Everything here is invented practice material. ===== */
+const PEOPLE = {
+  PH: {
+    first: ["Maria", "Jose", "Ana", "Juan", "Carmela", "Ramon", "Liza", "Paolo", "Rosario", "Eduardo", "Grace", "Miguel", "Teresita", "Antonio", "Joy", "Rafael", "Corazon", "Bernardo", "Lourdes", "Nestor", "Imelda", "Dennis", "Cristina", "Arturo", "Jocelyn", "Felix"],
+    mid: ["Santos", "Reyes", "Garcia", "Bautista", "Mendoza", "Aquino", "Villanueva", "Castillo", "Navarro", "Pascual", "Soriano", "Dizon", "Lacson", "Ramos", "Tolentino", "Salazar", "Macaraeg", "Cabrera"],
+    last: ["Dela Cruz", "Manalo", "Dimaculangan", "Ocampo", "Valdez", "Lim", "Tan", "Evangelista", "Magsaysay", "Hernandez", "Domingo", "Alcantara", "Panganiban", "Arellano", "Sison", "Yap", "Bonifacio", "Cunanan", "Zamora", "Esguerra"]
+  },
+  FOREIGN: {
+    first: ["Elias", "Marta", "Ivo", "Selene", "Tomas", "Linnea", "Darius", "Petra"],
+    mid: ["Anders", "Mira", "Joren", "Alva"],
+    last: ["Brandvik", "Corvell", "Dunmere", "Ostrel", "Varnholt", "Quillen"]
+  }
+};
+const STREETS = ["Sampaguita Street", "Narra Avenue", "Kamagong Lane", "Ilang-Ilang Road", "Acacia Street", "Molave Drive", "Yakal Street", "Banaba Road", "Dapdap Lane", "Tindalo Street"];
+const BARANGAYS = ["Tanglaw", "Hinahon", "Sinag", "Pag-asa Heights", "Dalumat", "Mulawin", "Lunsod Bago", "Hilom"];
+const CITIES = ["Marikit City", "Dalisay City", "Santa Rosalia", "San Teodoro Bay", "Bagong Liwayway"];
+const FSTREETS = ["Harbour Row", "Linden Walk", "Old Mill Road", "Quay Street"];
+const FCITIES = ["Port Vell", "Ostrel Bay", "Kestrow"];
+const COUNTRY_RISK = { Philippines: "L", Valdera: "L", Karnesia: "M", Orsolia: "H" };
+const COUNTRY_RULE = "Country risk list for this practice desk: Philippines Low, Valdera Low, Karnesia Medium, Orsolia High.";
+function makePerson(r, market, forceForeign) {
+  const foreign = forceForeign || (market === "PHX" && r() < 0.25);
+  const pool = foreign ? PEOPLE.FOREIGN : PEOPLE.PH;
+  const P = { first: pick(r, pool.first), mid: pick(r, pool.mid), last: pick(r, pool.last), foreign };
+  P.dobY = ri(r, 1962, 2002); P.dobM = ri(r, 1, 12); P.dobD = ri(r, 1, 28);
+  P.dob = P.dobY + "-" + String(P.dobM).padStart(2, "0") + "-" + String(P.dobD).padStart(2, "0");
+  P.nat = foreign ? pick(r, [["Valderan", "Valdera"], ["Karnesian", "Karnesia"]]) : ["Filipino", "Philippines"];
+  P.natCountry = P.nat[1]; P.natName = P.nat[0];
+  P.resCountry = foreign ? "Valdera" : "Philippines";
+  P.city = pick(r, CITIES); P.brgy = pick(r, BARANGAYS);
+  P.addr = ri(r, 3, 88) + " " + pick(r, STREETS) + ", Brgy. " + P.brgy + ", " + P.city;
+  P.oldAddr = ri(r, 3, 88) + " " + pick(r, STREETS) + ", Brgy. " + pick(r, BARANGAYS) + ", " + pick(r, CITIES);
+  if (foreign) { P.city = pick(r, FCITIES); P.addr = ri(r, 3, 88) + " " + pick(r, FSTREETS) + ", " + P.city + ", Valdera"; P.oldAddr = ri(r, 3, 88) + " " + pick(r, FSTREETS) + ", " + pick(r, FCITIES) + ", Valdera"; }
+  return P;
+}
+function nameForms(P) {
+  const ma = P.first === "Maria" ? "Ma." : P.first;
+  return { id: (P.last + ", " + P.first + " " + P.mid).toUpperCase(), form: P.first + " " + P.mid[0] + ". " + P.last, poa: ma + " " + P.mid + " " + P.last, full: P.first + " " + P.mid + " " + P.last };
+}
+
+/* ===== desk1_stories.js: STORY.<shape>[v](K) returns {h:{...},d:{...}} (honest and risky wording). =====
+   Skeleton, answer key logic and judge live in desk1_cases.js and desk1.js. Only wording and the one tell change here.
+   Variants 0 and 1 have obvious tells. Variants 2 and 3 are hard: honest files look odd until a record explains them,
+   risky files look tidy until one detail does not fit. All people, firms and places are invented. */
+const STORY = { clean: [], mismatch: [], occupation: [], hit: [] };
+
+/* ---------- clean salaried customer, format-only name differences ---------- */
+STORY.clean[0] = function (K) {
+  const P = K.P, inc = K.amt(24000, 32000), exp = inc + K.amt(1000, 3000);
+  const base = { occ: "Bank teller", employer: "Hinahon Rural Bank (practice)", inc, exp, purpose: "Salary account for monthly pay", funds: "Salary", lt: true };
+  return {
+    h: Object.assign({}, base, { text: `${P.first} is a bank teller on a steady salary. The ID, the bill and the employer letter agree. The name is written in three styles (order, capitals, an initial). That is a format difference only. Nothing is in question.` }),
+    d: Object.assign({}, base, { occ: "Call centre agent", employer: "Sinag Contact Services (practice)", id1: { expiry: K.dt(-240) }, bad: { id1: `Printed expiry is ${fmtD(K.dt(-240))}, before the case date of ${fmtD(K.today)}. Desk rule 1: an ID must be unexpired.` }, outcome: "verify", req: [["r_idnew"]],
+      gap: { idvalid: { t: `The ID expired on ${fmtD(K.dt(-240))}, about eight months before the case date. It is not a current ID.`, rec: ["id1"], why: "An expired ID is not valid proof of identity. The expiry date is printed on the ID." } },
+      text: `Everything agrees, but the primary ID expired on ${fmtD(K.dt(-240))}, about eight months before the case date. An expired ID cannot be accepted. A valid ID is needed before the account opens.` })
+  };
+};
+STORY.clean[1] = function (K) {
+  const P = K.P, inc = K.amt(27000, 34000), exp = inc + K.amt(1000, 3500);
+  const base = { occ: "Elementary school teacher", employer: "Dalumat Elementary School (practice)", inc, exp, purpose: "Salary account and savings", funds: "Salary", lt: true };
+  return {
+    h: Object.assign({}, base, { text: `${P.first} teaches at a public school and is paid monthly. The documents agree on date of birth and address. Name order and the middle initial differ, which is a format difference only.` }),
+    d: Object.assign({}, base, { occ: "Warehouse supervisor", employer: "Tanglaw Cold Storage (practice)", poa: { name: K.lord }, f: { addr: "conflict" },
+      bad: { poa: `The bill is addressed to ${K.lord}, not to the customer. Desk rule 2: proof of address must be in the customer's own name.` }, fw: { addr: `The address text agrees on every document. The bill is in the name of ${K.lord}, so it does not prove the customer lives there.` }, outcome: "verify", req: [["r_poa"]],
+      gap: { addr: { t: `The applicant does not live at ${P.addr}. The bill belongs to another person who lives there.`, rec: ["poa"], why: "Proof of address must be in the customer's own name. The name printed on the bill is the record that shows it." } },
+      text: `The address matches on every document, but the bill is in the name of ${K.lord}. Nothing ties ${P.first} to that address. Ask for proof of address in the customer's own name.` })
+  };
+};
+STORY.clean[2] = function (K) {
+  const P = K.P, inc = K.amt(18000, 24000), exp = inc + K.amt(1000, 2500);
+  const base = { occ: "Dental assistant", employer: "Mulawin Dental Clinic (practice)", inc, exp, purpose: "Salary account for monthly pay", funds: "Salary", lt: true };
+  return {
+    h: Object.assign({}, base, {
+      id1: { address: P.oldAddr, issued: K.dt(-1100) },
+      sup: { id: "sup", type: "Contract of lease", issuer: "Landlord and tenant (signed copy)", name: K.nf.full, issued: K.dt(-70), address: P.addr, note: "Lease starts 70 days before the case date. Both signatures are clear.", extra: [["Term", "12 months"]] },
+      f: { addr: "conflict" }, fw: { addr: "The ID shows an older address. The form and the bill show the new one. The lease in the file explains the move." },
+      odd: { addr: { t: `Moved to ${P.addr} about ten weeks ago. The lease in the file shows the move.`, rec: ["sup"], why: "An older address on the ID is normal after a move. The lease is the record that explains it." } },
+      text: `${P.first}'s ID shows an older address. The form and the bill show the new one. This looks like a mismatch, but the lease in the file shows the move ten weeks ago. Honest and explained.` }),
+    d: Object.assign({}, base, { occ: "Pharmacy assistant", employer: "Pag-asa Pharmacy (practice)", id1: { expiry: K.dt(-3) }, bad: { id1: `Printed expiry is ${fmtD(K.dt(-3))}, three days before the case date of ${fmtD(K.today)}.` }, outcome: "verify", req: [["r_idnew"]],
+      gap: { idvalid: { t: `The ID expired three days before the case date. Every other detail is in order.`, rec: ["id1"], why: "A tidy file can still carry one lapse. Read the expiry date against the case date." } },
+      text: `The file looks perfect. The only fault is the ID expiry date: ${fmtD(K.dt(-3))}, three days before the case date. It is easy to miss and it still means the ID is not valid.` })
+  };
+};
+STORY.clean[3] = function (K) {
+  const P = K.P, inc = K.amt(21000, 27000), exp = inc + K.amt(1500, 3000);
+  const base = { occ: "Logistics coordinator", employer: "Sinag Freight Inc (practice)", inc, exp, purpose: "Salary account for monthly pay", funds: "Salary", lt: true };
+  return {
+    h: Object.assign({}, base, { lt: { employer: "Tanglaw Logistics Corp (practice)", note: "Letter says the company was formerly Sinag Freight Inc. Signature and stamp are clear." }, f: { emp: "conflict" },
+      fw: { emp: "The form names the old company name. The employer letter shows the new name and says the company was renamed." },
+      odd: { occ: { t: "The employer name differs between the form and the letter only because the company was renamed. The letter says so.", rec: ["lt"], why: "A name that differs on one document can be explained by the same document. Read its whole text." } },
+      text: `The form names ${base.employer} but the employer letter comes from another name. The letter says the company was renamed. The difference is real, and the letter explains it. Honest.` }),
+    d: Object.assign({}, base, { employer: "Dalumat Freight Services (practice)", poa: { issued: K.dt(-120) }, f: { addr: "conflict" }, bad: { poa: `The bill is dated ${fmtD(K.dt(-120))}, 120 days before the case date. Desk rule 2: dated within the last 3 months.` },
+      fw: { addr: "The address text agrees. The bill is four months old, which is outside the 3 month rule, so it does not show where the customer lives now." }, outcome: "verify", req: [["r_poa"]],
+      gap: { addr: { t: "The applicant moved out of that address about four months ago. The bill is too old to show it.", rec: ["poa"], why: "Proof of address must be recent. The bill date is the record that shows it." } },
+      text: `Everything agrees, but the proof of address is 120 days old. The desk rule is 3 months. A recent bill is needed to show where ${P.first} lives now.` })
+  };
+};
+
+/* ---------- name or date mismatch between ID and form ---------- */
+STORY.mismatch[0] = function (K) {
+  const P = K.P, inc = K.amt(22000, 28000), exp = inc + K.amt(1500, 3000);
+  const base = { occ: "Sales clerk", employer: "Tanglaw Hardware (practice)", inc, exp, purpose: "Salary account", funds: "Salary", id2: true };
+  return {
+    h: Object.assign({}, base, { formOv: { dob: K.typoDob }, f: { dob: "conflict" }, fw: { dob: `The form shows ${fmtD(K.typoDob)}. The primary ID and the second ID both show ${fmtD(P.dob)}. The form is the odd one out.` },
+      odd: { dob: { t: `Born on ${fmtD(P.dob)}. The form has a typing slip. Both IDs agree.`, rec: ["id1", "id2"], why: "When two independent IDs agree and only the form differs, the form holds the slip." } },
+      text: `The form shows ${fmtD(K.typoDob)} as the date of birth. The primary ID and the second ID both show ${fmtD(P.dob)}. This is a typing slip on the form. Two independent IDs settle it. Correct the form and note it.` }),
+    d: Object.assign({}, base, { id1: { dob: K.altDob, note: "Digits in the date of birth line look re-printed. The laminate edge has lifted." }, f: { dob: "conflict" }, bad: { id1: `The date of birth (${fmtD(K.altDob)}) differs from the form and the second ID (${fmtD(P.dob)}), and the image note shows signs of alteration.` },
+      fw: { dob: `The primary ID shows ${fmtD(K.altDob)}. The form and the second ID show ${fmtD(P.dob)}. The image note points to alteration.` }, outcome: "decline", req: [["r_psa"]],
+      gap: { dob: { t: `Born on ${fmtD(P.dob)}. The primary ID was changed to show ${fmtD(K.altDob)}.`, rec: ["id1", "id2", "civil"], why: "The altered ID disagrees with the second ID and the form. The date lines and the image note show it." } },
+      text: `The primary ID shows ${fmtD(K.altDob)}. The form and the second ID show ${fmtD(P.dob)}. The image note says the date digits look re-printed. This is a sign of an altered document. Escalate it; do not guess.` })
+  };
+};
+STORY.mismatch[1] = function (K) {
+  const P = K.P, inc = K.amt(23000, 29000), exp = inc + K.amt(1500, 3000);
+  const base = { occ: "Delivery supervisor", employer: "Pag-asa Courier (practice)", inc, exp, purpose: "Salary account", funds: "Salary", id2: true };
+  return {
+    h: Object.assign({}, base, { formOv: { name: P.first + " " + P.mid[0] + ". " + K.typoLast }, f: { name: "conflict" }, fw: { name: `The form spells the surname ${K.typoLast}. Both IDs and the letters spell it ${P.last}.` },
+      odd: { name: { t: `The surname is ${P.last}. The form has a spelling slip. Both IDs agree.`, rec: ["id1", "id2"], why: "One-letter slips on a form are common. Two IDs agreeing with each other settle which spelling is right." } },
+      text: `The form spells the surname ${K.typoLast}. Both IDs show ${P.last}. A one-letter slip on the form. Two independent IDs settle it. Correct the form and note it.` }),
+    d: Object.assign({}, base, { id1: { name: (K.altLast + ", " + P.first + " " + P.mid).toUpperCase(), note: "Photo edge looks cut off and re-attached." }, f: { name: "conflict" }, bad: { id1: `The surname on the primary ID (${K.altLast}) differs from the form, the second ID and the bill (${P.last}), and the photo edge looks re-attached.` },
+      fw: { name: `The primary ID shows ${K.altLast}. The form and the second ID show ${P.last}. The image note points to a changed photo.` }, outcome: "decline", req: [["r_psa"]],
+      gap: { name: { t: `The applicant's name is ${K.nf.full}. The primary ID belongs to someone else and carries the applicant's photo.`, rec: ["id1", "id2", "civil"], why: "The second ID and the civil record show the real name. The primary ID's surname and photo edge do not fit." } },
+      text: `The surname on the primary ID is ${K.altLast}. The form and the second ID show ${P.last}. The image note says the photo edge looks cut off and re-attached. This points to a changed or borrowed ID. Escalate.` })
+  };
+};
+STORY.mismatch[2] = function (K) {
+  const P = K.P, inc = K.amt(25000, 31000), exp = inc + K.amt(1500, 3000), y2 = K.yr(P.dob, -1);
+  const base = { occ: "Dispatcher", employer: "Hilom Bus Lines (practice)", inc, exp, purpose: "Salary account", funds: "Salary", id2: true, id2o: { dob: y2, issued: K.dt(-2200), expiry: K.dt(-2200 + 3650) } };
+  return {
+    h: Object.assign({}, base, {
+      sup: { id: "sup", type: "Annotated birth record", issuer: "Civil registry (practice)", name: K.nf.full, dob: P.dob, issued: K.dt(-300), note: "Record shows the date of birth was corrected. The correction was entered after the older passport was issued.", extra: [["Correction", `Year changed to ${P.dobY}`]] },
+      f: { dob: "conflict" }, fw: { dob: `The second ID (an older passport) shows ${fmtD(y2)}. The primary ID and form show ${fmtD(P.dob)}. The annotated birth record in the file shows the correction.` },
+      odd: { dob: { t: `Born on ${fmtD(P.dob)}. An older passport still shows the earlier, wrong year. The annotated record in the file shows the correction.`, rec: ["sup"], why: "Two IDs disagree, but the civil record explains why. The record is the independent source." } },
+      text: `The older passport shows ${fmtD(y2)}, a year before the primary ID and form. This looks alarming. The annotated birth record shows the date was corrected after the passport was issued. Honest and explained.` }),
+    d: Object.assign({}, base, { f: { dob: "conflict" }, bad: { id1: `The primary ID and form show ${fmtD(P.dob)}; the second ID shows ${fmtD(y2)}. No record in the file settles it.`, id2: `The second ID shows ${fmtD(y2)}, a year earlier than the primary ID and the form. No record in the file settles it.` },
+      fw: { dob: `The second ID shows ${fmtD(y2)}. The primary ID and form show ${fmtD(P.dob)}. Both IDs look clean and nothing in the file explains the year.` }, outcome: "verify", req: [["r_psa"]],
+      gap: { dob: { t: `The real date of birth is ${fmtD(y2)}. The primary ID was issued on a record that is not the applicant's.`, rec: ["civil", "id1", "id2"], why: "Both IDs look clean. Only a record from an independent source, the civil registry, shows which year is right." } },
+      text: `Both IDs look clean and the form matches the primary ID. The second ID shows ${fmtD(y2)}, a year earlier. Nothing in the file explains it. Do not pick a side. Request the civil registry record.` })
+  };
+};
+STORY.mismatch[3] = function (K) {
+  const P = K.P, inc = K.amt(26000, 32000), exp = inc + K.amt(2000, 3500);
+  const base = { occ: "Claims processor", employer: "Pag-asa Insurance Services (practice)", inc, exp, purpose: "Salary account", funds: "Salary", id2: true };
+  return {
+    h: Object.assign({}, base, {
+      formOv: { name: P.first + " " + P.mid[0] + ". " + P.last + "-" + K.sp }, poa: { name: (P.first === "Maria" ? "Ma." : P.first) + " " + P.mid + " " + P.last + "-" + K.sp },
+      sup: { id: "sup", type: "Marriage certificate", issuer: "Civil registry (practice)", name: K.nf.full + " and " + K.sp, issued: K.dt(-900), note: `Certificate shows the applicant took the spouse's surname after marriage.`, extra: [["Spouse's surname", K.sp]] },
+      f: { name: "conflict" }, fw: { name: `Both IDs show ${P.last}. The form and the bill show ${P.last}-${K.sp}. The marriage certificate in the file explains the added surname.` },
+      odd: { name: { t: `The applicant's name is ${P.last}-${K.sp} since marriage. The IDs still show the earlier name. The marriage certificate in the file shows it.`, rec: ["sup"], why: "A change of surname after marriage is normal. The marriage certificate is the record that explains it." } },
+      text: `Both IDs show ${P.last}. The form and the bill show ${P.last}-${K.sp}. The marriage certificate in the file explains it. Honest and explained.` }),
+    d: Object.assign({}, base, { id2o: { name: (P.last + ", " + P.first + " " + K.mid2).toUpperCase() }, f: { name: "conflict" }, bad: { id1: `Middle name ${P.mid} on the primary ID and form; ${K.mid2} on the second ID. Nothing in the file explains it.`, id2: `Middle name ${K.mid2} here, ${P.mid} on the primary ID and form. Nothing in the file explains it.` },
+      fw: { name: `The second ID shows middle name ${K.mid2}. The primary ID, form and bill show ${P.mid}. Everything else on both IDs agrees.` }, outcome: "verify", req: [["r_psa"]],
+      gap: { name: { t: `The applicant's middle name is ${K.mid2}. The primary ID was issued to a different person with the same given name and surname.`, rec: ["civil", "id1", "id2"], why: "Two clean IDs disagree on one name part. Only an independent record, the civil registry, shows which is the applicant." } },
+      text: `Both IDs look clean, but the middle name differs: ${P.mid} on the primary ID, ${K.mid2} on the second. Nothing explains it. Request the civil registry record instead of choosing.` })
+  };
+};
+
+/* ---------- declared occupation versus expected activity ---------- */
+STORY.occupation[0] = function (K) {
+  const P = K.P, inc = K.amt(18000, 22000), exp = inc + K.amt(3000, 6000);
+  return {
+    h: { occ: "Delivery rider", employer: "Self-employed through a delivery app", inc, exp, purpose: "Day-to-day spending and savings", funds: "Earnings from deliveries", occFit: "fit", text: `${P.first} is a delivery rider. The income and the expected monthly credits are close. The occupation fits the activity.` },
+    d: { occ: "Student", employer: "None (full-time student)", inc: K.amt(5500, 8000), exp: K.amt(380000, 470000), purpose: "Savings and payments", funds: "Allowance and gifts", occFit: "nofit", outcome: "verify", req: [["r_income", "r_empver"]],
+      fac: { c_occ: ["M", "H"], g_funds: ["M", "H"] }, band: ["Medium", "High"],
+      gap: { occ: { t: "The applicant is a student with no income of this size. The account is meant to be used by someone else.", rec: ["form"], why: "Expected credits are far above any income the form shows. The form fields side by side show the gap." } },
+      text: `${P.first} declares being a student with a small allowance but expects hundreds of thousands in credits each month. No document explains it. Request income evidence; do not guess.` }
+  };
+};
+STORY.occupation[1] = function (K) {
+  const P = K.P, inc = K.amt(29000, 34000), exp = inc + K.amt(2000, 4000);
+  return {
+    h: { occ: "Elementary school teacher", employer: "Hilom Elementary School (practice)", inc, exp, purpose: "Salary account", funds: "Salary", lt: true, occFit: "fit", text: `${P.first} teaches at a school and the employer letter confirms the pay. Expected credits are close to the salary. The occupation fits the activity.` },
+    d: { occ: "Unemployed", employer: "None", inc: 0, exp: K.amt(250000, 310000), purpose: "Business payments", funds: "Help from family", occFit: "nofit", outcome: "verify", req: [["r_income", "r_empver"]],
+      fac: { c_occ: ["M", "H"], g_funds: ["M", "H"] }, band: ["Medium", "High"],
+      gap: { occ: { t: "The applicant has no job and no income. Money will come from another person's business.", rec: ["form"], why: "The form shows no income and a large expected activity. The two fields cannot both be true." } },
+      text: `${P.first} declares no job and no income but expects a large monthly inflow for business payments. Nothing in the file explains it. Request evidence of the source.` }
+  };
+};
+STORY.occupation[2] = function (K) {
+  const P = K.P, inc = K.amt(15000, 19000), rem = K.amt(55000, 58000), exp = inc + rem;
+  return {
+    h: { occ: "Cashier", employer: "Hilom Mini-Mart (practice)", inc, exp, purpose: "Household spending and savings", funds: "Salary and family remittance", lt: true, occFit: "nofit_expl", fundsCountry: "Valdera",
+      sup: { id: "sup", type: "Remittance records", issuer: "Valdera Money Transfer (practice)", name: "Sender: spouse of the applicant", note: "Three monthly transfers of the same amount are listed.", extra: [["Sender", "Spouse, working in Valdera"], ["Monthly amount", money(rem)], ["Months shown", "3"]] },
+      odd: { occ: { t: `A cashier's pay does not reach the expected credits. The spouse abroad sends ${money(rem)} a month, and the remittance records in the file show it.`, rec: ["sup"], why: "A gap between occupation and activity is a reason to look. The remittance records explain it." } },
+      text: `A cashier expects ${money(exp)} a month on ${money(inc)} pay. That looks wrong. The remittance records in the file show a spouse abroad sends about ${money(rem)} a month. Honest and explained.` },
+    d: { occ: "Consultant", employer: "Dalumat Advisory (practice)", inc: K.amt(80000, 92000), exp: K.amt(340000, 380000), purpose: "Business and personal use", funds: "Consulting fees", lt: { nopay: true, note: "Letter confirms the role as consultant on a project basis. It gives no pay figure." }, occFit: "nofit", outcome: "verify", req: [["r_income"]],
+      bad: { lt: "The letter gives no pay figure, so it does not support the expected credits." }, f: {}, fac: { c_occ: ["M", "H"], g_funds: ["M", "H"] }, band: ["Medium", "High"],
+      gap: { occ: { t: "The applicant has no consulting income of this size. The account will carry money for another person.", rec: ["lt", "form"], why: "The letter confirms a role but gives no pay figure. The expected credits are far above the declared income." } },
+      text: `The letter confirms a consulting role but shows no pay. The form expects far more than the declared income. The letter looks like support but does not cover the amounts. Request payslips, invoices or a tax return.` }
+  };
+};
+STORY.occupation[3] = function (K) {
+  const P = K.P, inc = 9000, stip = K.amt(35000, 39000), exp = inc + stip;
+  return {
+    h: { occ: "Student", employer: "Hinahon University (practice)", inc, exp, purpose: "Study costs and living costs", funds: "Scholarship and allowance", occFit: "nofit_expl",
+      sup: { id: "sup", type: "Scholarship letter", issuer: "Hinahon University Foundation (practice)", name: K.nf.full, issued: K.dt(-120), note: "Letter confirms a monthly stipend for two academic years. Signature and seal are clear.", extra: [["Monthly stipend", money(stip)], ["Term", "Two academic years"]] },
+      odd: { occ: { t: `A student expects ${money(exp)} a month. The scholarship letter in the file shows a stipend of ${money(stip)} on top of the allowance.`, rec: ["sup"], why: "A student with large credits looks odd. The scholarship letter explains it." } },
+      text: `A student expects ${money(exp)} a month. That looks high. The scholarship letter in the file shows a monthly stipend of ${money(stip)}. Honest and explained.` },
+    d: { occ: "Operations manager", employer: "Tanglaw Trading (practice)", inc: K.amt(88000, 96000), exp: K.amt(350000, 390000), purpose: "Business and personal use", funds: "Salary and bonus",
+      lt: { signer: P.last, note: `Signed by N. ${P.last}, owner. The company address is the same as the applicant's home address.`, address: P.addr }, occFit: "nofit", outcome: "verify", req: [["r_empver"]], f: { emp: "conflict" },
+      bad: { lt: "The letter is signed by a person with the customer's surname and shows the customer's home address as the company address. It is not independent." },
+      fw: { emp: "The letter agrees with the form but is signed by someone with the customer's surname and uses the customer's home address. It is not independent evidence." },
+      fac: { c_occ: ["M", "H"], g_funds: ["M", "H"] }, band: ["Medium", "High"],
+      gap: { occ: { t: "The company does not trade. The letter was written for the application and the pay figures are not real.", rec: ["lt", "form"], why: "The employer letter shares the customer's surname and home address. A letter from the customer's own household is not independent." } },
+      text: `The file looks tidy: a letter supports the job and pay. But the letter is signed by someone with the customer's surname, and the company address is the customer's home address. It is not independent. Ask for employer registration papers or direct confirmation.` }
+  };
+};
+
+/* ---------- screening hit ---------- */
+STORY.hit[0] = function (K) {
+  const P = K.P;
+  return {
+    h: { occ: "Staff nurse", employer: "Mulawin Medical Centre (practice)", inc: K.amt(30000, 36000), purpose: "Salary account", funds: "Salary", lt: false,
+      hit: { list: "PEP list", strength: "Strong", matched: K.nf.id, dob: K.yr(P.dob, -31), nat: P.natName, place: K.city2, role: "Provincial board member", src: "Practice PEP list, entry 0233", note: "Listed as a former provincial official.", disp: "false", diff: ["dob", "place", "role"] },
+      text: `The name matches a PEP list entry strongly, but the entry is for a person born ${fmtD(K.yr(P.dob, -31))} in another place with a public role. ${P.first} is a nurse born ${fmtD(P.dob)}. The hit clears on date of birth, place and role.` },
+    d: { occ: "Shipping agent", employer: "Dalumat Freight Services (practice)", inc: K.amt(40000, 52000), purpose: "Account for salary and business payments", funds: "Salary", lt: false, outcome: "decline",
+      hit: { list: "Sanctions list", strength: "Strong", matched: K.nf.id, dob: P.dob, nat: P.natName, place: P.city, role: "Shipping agent", src: "Practice sanctions list, entry 0417", note: "Listed as a target under the practice sanctions list.", disp: "true", diff: [] },
+      gap: { screen: { t: "The applicant is the person on the sanctions list.", rec: ["screen"], why: "Date of birth, nationality, place and role all match the list entry. The screening result shows it." } },
+      text: `Date of birth, nationality, place and role all match a sanctions list entry. This is a true match. The analyst does not freeze or report; compliance does. Escalate and do not tell the customer why.` }
+  };
+};
+STORY.hit[1] = function (K) {
+  const P = K.P;
+  return {
+    h: { occ: "Jeepney operator", employer: "Self-employed", inc: K.amt(26000, 32000), purpose: "Savings and daily spending", funds: "Fares from the route", lt: false,
+      hit: { list: "Adverse media", strength: "Medium", matched: K.nf.full, dob: "Not given", nat: P.natName, place: K.city2, role: "Hotel manager", src: "Marikit Courier (invented outlet), 2023", note: "Article about a hotel manager charged with fraud. Another person with the same name.", disp: "false", diff: ["place", "role"] },
+      text: `An article about a hotel manager in another city shares the name. ${P.first} is a jeepney operator living in ${P.city}. Place and role differ, so the article is about a namesake.` },
+    d: { occ: "Municipal office worker", employer: "Municipal office (practice)", inc: K.amt(32000, 38000), purpose: "Salary account", funds: "Salary", lt: false, outcome: "edd",
+      fac: { c_pep: ["H"] }, band: ["High"],
+      hit: { list: "PEP list", strength: "Strong", matched: K.nf.id, dob: P.dob, nat: P.natName, place: P.city, role: "Municipal councillor", src: "Practice PEP list, entry 0561", note: "Listed as a serving municipal councillor.", disp: "true", diff: [] },
+      gap: { screen: { t: "The applicant is the serving councillor on the PEP list and the form does not say so.", rec: ["screen"], why: "Date of birth, nationality and place match the list entry. The screening result shows the PEP link." } },
+      text: `Date of birth, nationality and place all match a PEP list entry. The role differs from the form, but three identifiers match, so a role difference alone does not clear it. This is a PEP. A PEP is not guilty; it needs enhanced due diligence and senior approval.` }
+  };
+};
+STORY.hit[2] = function (K) {
+  const P = K.P;
+  return {
+    h: { occ: "Pharmacist", employer: "Pag-asa Pharmacy (practice)", inc: K.amt(36000, 44000), purpose: "Salary account", funds: "Salary", lt: false,
+      hit: { list: "Sanctions list", strength: "Strong", matched: K.nf.id, dob: K.yr(P.dob, -11), nat: P.natName, place: P.city, role: "Ship broker", src: "Practice sanctions list, entry 0388", note: "Listed under the practice sanctions list.", disp: "false", diff: ["dob", "role"] },
+      odd: { screen: { t: "The hit shares name, nationality and place but is another person. Date of birth and role differ.", rec: ["screen"], why: "A strong hit on name, nationality and place looks serious. The date of birth and role on the entry clear it." } },
+      text: `A strong sanctions hit shares name, nationality and city. It looks alarming. The entry is for a ship broker born ${fmtD(K.yr(P.dob, -11))}. ${P.first} is a pharmacist born ${fmtD(P.dob)}. It clears on date of birth and role.` },
+    d: { occ: "Pharmacist", employer: "Pag-asa Pharmacy (practice)", inc: K.amt(36000, 44000), purpose: "Salary account", funds: "Salary", lt: false, outcome: "verify", req: [["r_id2", "r_psa"]],
+      hit: { list: "Sanctions list", strength: "Strong", matched: K.nf.id, dob: "Not listed", nat: P.natName, place: P.city, role: "Not listed", src: "Practice sanctions list, entry 0390", note: "The entry is short. No date of birth or role is listed.", disp: "possible", diff: [] },
+      gap: { screen: { t: "The applicant is the listed person. The list entry is thin, so it cannot be cleared from the file.", rec: ["screen", "civil"], why: "Name, nationality and place match and the entry has nothing to separate them. The screening result shows it cannot be cleared." } },
+      text: `The list entry has a matching name, nationality and place, but no date of birth or role. Nothing separates the customer from the entry, so it cannot be cleared. Mark it a possible match and ask for more identity detail. Do not clear it and do not call it confirmed.` }
+  };
+};
+STORY.hit[3] = function (K) {
+  const P = K.P, age = 2027 - P.dobY;
+  return {
+    h: { occ: "Accounts clerk", employer: "Mulawin Hardware (practice)", inc: K.amt(24000, 30000), purpose: "Salary account", funds: "Salary", lt: false,
+      hit: { list: "PEP list", strength: "Medium", matched: K.nf.full, dob: K.yr(P.dob, 5), nat: P.natName, place: K.city2, role: "Barangay chairperson", src: "Practice PEP list, entry 0702", note: "Listed as a local official.", disp: "false", diff: ["dob", "place", "role"] },
+      odd: { screen: { t: "The hit is another person with the same name. Date of birth, place and role differ.", rec: ["screen"], why: "A medium PEP hit on name and nationality needs the other identifiers checked. They all differ." } },
+      text: `A PEP hit matches on name and nationality. The entry's date of birth, place and role all differ from ${P.first}, an accounts clerk. It clears on those three identifiers.` },
+    d: { occ: "Accounts officer", employer: "Dalumat Freight Services (practice)", inc: K.amt(34000, 42000), purpose: "Salary account", funds: "Salary", lt: false, outcome: "verify", req: [["r_id2", "r_psa"]],
+      hit: { list: "Adverse media", strength: "Medium", matched: K.nf.full, dob: "Not given (article says about " + age + ")", nat: P.natName, place: P.city, role: "Accounts officer at a freight firm", src: "Marikit Courier (invented outlet), 2024", note: "Article says an accounts officer at a freight firm was charged with fraud.", disp: "possible", diff: [] },
+      gap: { screen: { t: "The applicant is the accounts officer named in the article.", rec: ["screen"], why: "Place and role match and the article gives only an approximate age. The screening result shows it cannot be cleared." } },
+      text: `An article about an accounts officer at a freight firm shares the customer's name, city and role. Its only age detail is "about ${age}". That is not enough to clear it, and not enough to confirm it. Record a possible match and ask for more identity detail.` }
+  };
+};
+
+/* ===== desk1_cases.js: Desk 1 case skeleton. Builds the paper file, the screening hits and the truth model from a descriptor and STORY. ===== */
+const IDT1 = [
+  { type: "Driver's licence", issuer: "Roadways Licensing Office (practice)", code: "DL", yrs: 5 },
+  { type: "Professional licence card", issuer: "Professional Licensing Board (practice)", code: "PL", yrs: 3 }
+];
+const IDT2 = [
+  { type: "Passport", issuer: "Passport Bureau (practice)", code: "PP", yrs: 10, addr: false },
+  { type: "Postal identity card", issuer: "Postal Identity Office (practice)", code: "PO", yrs: 3, addr: true }
+];
+const POAT = [
+  { type: "Electric bill", issuer: "Dalisay Power Cooperative (practice)", code: "EB" },
+  { type: "Water bill", issuer: "Marikit Water District (practice)", code: "WB" },
+  { type: "Barangay certificate of residency", issuer: "Barangay office (practice)", code: "BC" }
+];
+const PRODS1 = [["Basic savings account", "L"], ["Savings account with debit card", "L"], ["Payroll account", "L"]];
+const CHANS1 = [["Branch, face to face", "L"], ["Branch, face to face", "L"], ["Assisted digital (staff help at a kiosk)", "L"], ["Fully digital, no video check", "M"]];
+const REQ1 = [
+  { id: "r_idnew", label: "A valid, unexpired government ID" },
+  { id: "r_id2", label: "A second government ID" },
+  { id: "r_psa", label: "Civil registry (birth) record from the issuing registry" },
+  { id: "r_poa", label: "Proof of address in the customer's own name, dated within 3 months" },
+  { id: "r_income", label: "Income proof: recent payslips, invoices or a tax return" },
+  { id: "r_empver", label: "Employer registration papers or direct confirmation from the employer" },
+  { id: "r_selfletter", label: "A signed note from the customer explaining the difference" }
+];
+const REC1 = [
+  { id: "id1", label: "Primary ID details" }, { id: "id2", label: "Second ID details" }, { id: "poa", label: "Proof of address" },
+  { id: "lt", label: "Employer letter" }, { id: "sup", label: "Supporting document in the file" }, { id: "form", label: "Application form fields" },
+  { id: "screen", label: "Screening result" }, { id: "civil", label: "Civil registry record (outside the file)" }
+];
+const ROWDEFS1 = [["name", "Name"], ["dob", "Date of birth"], ["addr", "Address"], ["idvalid", "ID validity"], ["occ", "Occupation and activity"], ["screen", "Screening result"]];
+const pad2 = n => String(n).padStart(2, "0");
+
+function makeCase1(d) {
+  const r = rng(d.seed), r2 = rng(d.seed ^ 0x5bd1e995), P = makePerson(r, d.market, false), nf = nameForms(P), pool = P.foreign ? PEOPLE.FOREIGN : PEOPLE.PH;
+  const today = addDays("2027-03-15", d.seed % 60), K = { P, nf, today, r, r2, d };
+  K.dt = n => addDays(today, n);
+  K.amt = (lo, hi) => { let v = Math.round((lo + r2() * (hi - lo)) / 100) * 100; if (v % 50000 === 0) v += 300; return v; };
+  K.yr = (dob, n) => { const p = dob.split("-"); return (parseInt(p[0], 10) + n) + "-" + p[1] + "-" + p[2]; };
+  K.city2 = pick(r2, (P.foreign ? FCITIES : CITIES).filter(c => c !== P.city));
+  K.lord = pick(r2, PEOPLE.PH.first.filter(x => x !== P.first)) + " " + pick(r2, PEOPLE.PH.last.filter(x => x !== P.last && x !== P.mid));
+  K.sp = pick(r2, pool.last.filter(x => x !== P.last));
+  K.mid2 = pick(r2, pool.mid.filter(x => x !== P.mid));
+  K.altLast = pick(r2, pool.last.filter(x => x !== P.last));
+  { const s = P.last; let i = Math.floor(s.length / 2); while (i < s.length - 1 && (s[i] === s[i + 1] || s[i] === " " || s[i + 1] === " ")) i++; K.typoLast = i < s.length - 1 ? s.slice(0, i) + s[i + 1] + s[i] + s.slice(i + 2) : s.slice(0, -1); if (K.typoLast === s) K.typoLast = s + "a"; }
+  { const D = P.dobD, M = P.dobM; const sw = D <= 12 && D !== M; K.typoDob = P.dobY + "-" + pad2(sw ? D : M) + "-" + pad2(sw ? M : (D < 28 ? D + 1 : D - 1)); K.altDob = P.dobY + "-" + pad2((M + 2) % 12 + 1) + "-" + pad2(D); }
+  const X = STORY[d.shape][d.v](K)[d.risky ? "d" : "h"];
+  const num = c => "XX-" + c + "-" + String(ri(r, 100000, 999999));
+  const fi = s => P.foreign ? s.replace(/^\w+ /, "Valdera ") : s;
+  const mk = (id, type, issuer, number, name, dob, issued, expiry, address, note, extra) => ({ id, type, issuer, number, name, dob: dob || null, issued: issued || null, expiry: expiry || null, address: address || null, note, extra: extra || [] });
+  const prod = pick(r, PRODS1), chan = pick(r, CHANS1);
+  const inc = X.inc, exp = X.exp != null ? X.exp : inc + K.amt(1500, 3500);
+  const employer = X.employer || "Not stated";
+
+  /* paper file */
+  const t1 = pick(r, IDT1), iss1 = K.dt(-ri(r, 150, 700));
+  const id1 = mk("id1", t1.type, fi(t1.issuer), num(t1.code), nf.id, P.dob, iss1, addDays(iss1, 365 * t1.yrs), P.addr, "Photo is clear. Printing is even.");
+  Object.assign(id1, X.id1 || {}); if (id1.issued >= id1.expiry) id1.issued = addDays(id1.expiry, -365 * t1.yrs);
+  const docs = [id1];
+  if (X.id2) {
+    const t2 = pick(r, IDT2), iss2 = K.dt(-ri(r, 300, 900));
+    const id2 = mk("id2", t2.type, fi(t2.issuer), num(t2.code), nf.id, P.dob, iss2, addDays(iss2, 365 * t2.yrs), t2.addr ? P.addr : "Not printed on this ID", "Photo is clear. Printing is even.");
+    docs.push(Object.assign(id2, X.id2o || {}));
+  }
+  const tp = pick(r, POAT);
+  const poa = mk("poa", tp.type, fi(tp.issuer), num(tp.code), nf.poa, null, K.dt(-ri(r, 10, 50)), null, P.addr, "Scan is clear. The address block is easy to read.");
+  docs.push(Object.assign(poa, X.poa || {}));
+  if (X.lt) {
+    const o = X.lt === true ? {} : X.lt, ex = [["Position", X.occ]];
+    if (!o.nopay) ex.push(["Monthly pay", money(inc)]);
+    ex.push(["Employed since", fmtD(K.dt(-ri(r, 400, 2500)))]);
+    if (o.signer) ex.push(["Signed by", "N. " + o.signer]);
+    if (o.address) ex.push(["Company address", o.address]);
+    const lt = mk("lt", "Employer letter", o.employer || employer, num("EL"), nf.full, null, K.dt(-ri(r, 8, 40)), null, null, o.note || "Letterhead and signature are clear.", ex);
+    docs.push(lt);
+  }
+  if (X.sup) { const s = X.sup; docs.push(mk(s.id || "sup", s.type, s.issuer, num("SD"), s.name, s.dob, s.issued, s.expiry, s.address, s.note, s.extra)); }
+  const formName = (X.formOv && X.formOv.name) || nf.form, formDob = (X.formOv && X.formOv.dob) || P.dob, formAddr = (X.formOv && X.formOv.addr) || P.addr;
+  const form = [["Name as written on the form", formName], ["Date of birth", fmtD(formDob)], ["Nationality", P.natName], ["Address", formAddr], ["Occupation", X.occ], ["Employer", employer], ["Declared monthly income", money(inc)], ["Expected monthly credits", money(exp)], ["Main source of funds", X.funds], ["Purpose of the account", X.purpose], ["Product requested", prod[0]], ["Channel", chan[0]]];
+
+  /* screening hits */
+  const hits = [], tH = {};
+  const dtxt = v => /^\d{4}-/.test(v) ? fmtD(v) : v;
+  if (X.hit) { const h = X.hit; hits.push({ id: "h1", matched: h.matched, list: h.list, strength: h.strength, dob: dtxt(h.dob), nat: h.nat, place: h.place, role: h.role, src: h.src, note: h.note }); tH.h1 = { disp: h.disp, diff: h.diff }; }
+  else if (r2() < 0.4) {
+    const nid = "h1"; hits.push({ id: nid, matched: nf.id, list: "PEP list", strength: "Weak", dob: fmtD(K.yr(P.dob, -ri(r2, 18, 27))), nat: "Orsolian", place: pick(r2, CITIES.filter(c => c !== P.city)), role: pick(r2, ["Retired teacher", "Port inspector", "Farm cooperative officer"]), src: "Practice PEP list, entry " + ri(r2, 100, 799), note: "Weak name match only." });
+    tH[nid] = { disp: "false", diff: ["dob", "nat"] };
+  }
+
+  /* truth model */
+  const outcome = X.outcome || "clear", T = { outcome };
+  T.f = Object.assign({ name: "format", dob: "agree", addr: "agree", emp: X.lt ? "agree" : "na" }, X.f || {});
+  T.fw = Object.assign({ name: "The same name is written in different styles (order, capitals, an initial). The parts agree.", dob: "The date of birth is the same on every record.", addr: "The address is the same on every record and the proof of address is current and in the customer's name.", emp: X.lt ? "The employer letter agrees with the form." : "There is no employer letter to compare." }, X.fw || {});
+  T.docDec = {}; T.docWhy = {};
+  docs.forEach(x => { const bad = X.bad && X.bad[x.id]; T.docDec[x.id] = bad ? ["more", "rej"] : ["acc"]; T.docWhy[x.id] = bad || "Nothing in this document conflicts with the file or the desk rules."; });
+  T.hits = tH;
+  T.occFit = X.occFit || "fit";
+  const cr = k => COUNTRY_RISK[k] || "L";
+  T.fac = { c_type: ["L"], c_occ: ["L"], c_pep: ["L"], g_res: [cr(P.resCountry)], g_nat: [cr(P.natCountry)], g_funds: [cr(X.fundsCountry || P.resCountry)], p_prod: [prod[1]], ch_chan: [chan[1]] };
+  Object.assign(T.fac, X.fac || {});
+  T.noRate = outcome === "decline";
+  const lo = Math.max.apply(null, Object.values(T.fac).map(a => Math.min.apply(null, a.map(x => "LMH".indexOf(x))))), hi = Math.max.apply(null, Object.values(T.fac).map(a => Math.max.apply(null, a.map(x => "LMH".indexOf(x)))));
+  T.band = BANDS.slice(lo, hi + 1);
+  const allLow = Object.values(T.fac).every(a => a.length === 1 && a[0] === "L");
+  T.rddOk = outcome === "clear" && allLow;
+  T.dec = outcome === "clear" ? (T.rddOk ? ["approve_rdd", "approve_add"] : ["approve_add"]) : outcome === "verify" ? ["hold"] : outcome === "edd" ? ["edd"] : ["decline"];
+  T.alt = outcome === "decline" && d.shape === "mismatch" ? ["hold"] : [];
+  T.req = X.req || [];
+  T.income = inc; T.expected = exp; T.text = X.text; T.fundsDoc = X.funds;
+  T.mustOpen = docs.map(x => x.id);
+
+  /* concealer rows: same truth, nothing new */
+  const paper = {
+    name: "Form: " + formName + ". Primary ID: " + id1.name + "." + (docs.find(x => x.id === "id2") ? " Second ID: " + docs.find(x => x.id === "id2").name + "." : "") + (docs.find(x => x.id === "lt") ? " Employer letter: " + nf.full + "." : ""),
+    dob: "Form: " + fmtD(formDob) + ". Primary ID: " + fmtD(id1.dob) + "." + (docs.find(x => x.id === "id2") ? " Second ID: " + fmtD(docs.find(x => x.id === "id2").dob) + "." : "") + (X.sup && X.sup.dob ? " Annotated record: " + fmtD(X.sup.dob) + "." : ""),
+    addr: "Form: " + formAddr + ". Primary ID: " + id1.address + ". " + poa.type + ": " + poa.address + ", in the name of " + poa.name + ", dated " + fmtD(poa.issued) + "." + (X.sup && X.sup.address ? " Lease: " + X.sup.address + "." : ""),
+    idvalid: "Primary ID expires " + fmtD(id1.expiry) + ". Case date " + fmtD(today) + ".",
+    occ: "Form: " + X.occ + ", " + employer + ", pay " + money(inc) + ", expects " + money(exp) + " a month." + (X.lt ? " An employer letter is in the file." : "") + (X.sup ? " Support document: " + X.sup.type + "." : ""),
+    screen: "Screening returned: " + (hits.length ? hits.map(h => h.list + " (" + h.strength + ")").join("; ") : "no hits") + "."
+  };
+  const trueDef = {
+    name: "Same person. The name is written in different styles only.", dob: "Born on " + fmtD(P.dob) + ". Every record agrees.", addr: "Lives at " + P.addr + ".", idvalid: "The ID is current on the case date.",
+    occ: "Works as " + X.occ + ". Income and expected activity fit.", screen: hits.length ? "Any hits belong to other people. There is no true match." : "No hits and no true match."
+  };
+  const secDef = { name: "ch1-check", dob: "ch1-check", addr: "ch1-check", idvalid: "ch1-check", occ: "ch1-cdd", screen: "ch4-compare" };
+  const pic = ROWDEFS1.map(rd => {
+    const k = rd[0], g = X.gap && X.gap[k], o = X.odd && X.odd[k];
+    return { key: k, type: k, label: rd[1], paper: paper[k], tr: g ? g.t : o ? o.t : trueDef[k], kind: g ? "gap" : o ? "odd" : "match", rec: g ? g.rec : o ? o.rec : [], why: (g || o) ? (g || o).why : "Nothing to expose in this field.", sec: secDef[k] };
+  });
+
+  return {
+    id: d.id, desk: "d1", shape: d.shape, v: d.v, risky: d.risky, level: d.level, today, queue: { due: d.due, age: d.age },
+    cust: { name: nf.full, caseType: "New individual (CDD)", type: "Individual", custId: "C-" + String(ri(r, 100000, 999999)), onboard: today, purpose: X.purpose, product: prod[0], channel: chan[0], prior: "None (new customer)", priorCases: 0, reports: 0 },
+    form, rules: ["The ID must be unexpired on the case date.", "Proof of address must be in the customer's own name and dated within the last 3 months.", "If two documents disagree, ask for a document from an independent source. The customer's own note does not settle it.", "Reduced due diligence is allowed only if every risk factor is Low and screening is clean.", COUNTRY_RULE, "Analysts do not freeze or report. They escalate to compliance. Never tell the customer that suspicion is the reason."],
+    docs, hits, ident: { dob: P.dob, nat: P.natName, place: P.city, role: X.occ }, formVals: { income: inc, expected: exp }, truth: T, pic
+  };
+}
+
+/* ===== desk1.js: Desk 1 (Individual onboarding, CDD). Tasks, findings panel, judge, answer key. Separate state keys: kycdesk.v1.d1.* ===== */
+const D1_FIELDS = [["name", "Name (form, IDs and letters)"], ["dob", "Date of birth (form and IDs)"], ["addr", "Address (form, IDs, proof of address and whose name is on it)"], ["emp", "Employer (form against the employer letter)"]];
+const D1_FIELD_OPTS = [["agree", "Agree"], ["format", "Format difference only"], ["conflict", "Real conflict or not supported"], ["na", "No document to compare"]];
+const D1_OCC_OPTS = [["fit", "Fits"], ["nofit_expl", "Does not fit, a document explains it"], ["nofit", "Does not fit, no document explains it"], ["unclear", "Cannot tell yet"]];
+const IDENT_RE = { dob: /birth|dob|born|\bage\b/i, nat: /national|citizen|filipino|valder|karnes|orsol/i, place: /place|city|town|address|resid|province|lives|location|barangay/i, role: /role|occupation|job|position|employer|works?\b|profession/i };
+const IDENT_NAME = { dob: "date of birth", nat: "nationality", place: "place", role: "role" };
+const FACT_RE = /id\b|licen[cs]e|passport|document|birth|dob|name|address|bill|letter|payslip|income|expir|screen|hit|match|identifier|lease|record|certificate|nationalit|occupation|employer|salary|credits|activity|registry|date|proof|evidence/i;
+const DOCFACT_RE = /document|licen[cs]e|passport|birth|dob|expir|bill|letter|payslip|identifier|lease|record|registry|certificate|screen|hit|list entry|income|proof|evidence|credits|activity|form|date|address/i;
+const SINGLE_RE = /nationalit|foreign|filipino|amount|large|big sum|occupation|job|student|unemployed/i;
+const GENERIC_RE = /^\W*(looks?\s+fine|seems?\s+(ok|fine)|ok(ay)?|fine|all\s+good|no\s+issues?|good|approved?|trust|nothing\s+wrong)\W*$/i;
+const MITIG_RE = /document|letter|record|payslip|statement|registry|id\b|passport|licen[cs]e|certificate|lease|bill|evidence|proof/i;
+
+DESKS.d1 = {
+  id: "d1", prefix: "D1", name: DESK_META.d1.name, shapes: ["clean", "mismatch", "occupation", "hit"], hbMain: "ch1", hbConceal: "ch7", hbConcealRead: [{ sec: "ch7-intro" }],
+  tabs: ["profile", "documents", "screening", "risk", "notes"], records: REC1, requests: REQ1,
+  tasks: [
+    { id: "id", name: "Check ID" },
+    { id: "xdoc", name: "Check name and date of birth across documents", needs: ["id"] },
+    { id: "addr", name: "Check address", needs: ["id"] },
+    { id: "occ", name: "Record occupation and purpose" },
+    { id: "exp", name: "Record expected activity", needs: ["occ"] },
+    { id: "screen", name: "Screen" },
+    { id: "rate", name: "Rate risk", needs: ["xdoc", "addr", "exp", "screen"] },
+    { id: "decide", name: "Decide", needs: ["rate"] }
+  ],
+  decisions: [
+    { id: "approve_rdd", label: "Approve at reduced due diligence (low risk only)" },
+    { id: "approve_add", label: "Approve at average due diligence" },
+    { id: "edd", label: "Refer for EDD" },
+    { id: "hold", label: "Hold and request documents (name which)" },
+    { id: "decline", label: "Decline and escalate" }
+  ],
+  factors: [
+    { id: "c_type", g: "customer", label: "Customer type" }, { id: "c_occ", g: "customer", label: "Occupation" }, { id: "c_own", g: "customer", label: "Ownership complexity", na: true }, { id: "c_pep", g: "customer", label: "PEP status" },
+    { id: "g_res", g: "geo", label: "Country of residence" }, { id: "g_nat", g: "geo", label: "Nationality" }, { id: "g_funds", g: "geo", label: "Where the funds come from" },
+    { id: "p_prod", g: "product", label: "Product requested" }, { id: "ch_chan", g: "channel", label: "Delivery channel" }
+  ],
+  figLabels: { income: "declared monthly income", expected: "expected monthly credits", occFit: "occupation fit", f_name: "name comparison", f_dob: "date of birth comparison", f_addr: "address comparison", f_emp: "employer comparison" },
+  makeCase: makeCase1,
+  findings(c, w) {
+    return `<label for="${bid("fig.income")}">Declared monthly income (PHP)</label>${num("fig.income", w)}
+<label for="${bid("fig.expected")}">Expected monthly credits (PHP)</label>${num("fig.expected", w)}
+<h3>Field comparison</h3>${D1_FIELDS.map(f => `<label for="${bid("fig.f_" + f[0])}">${esc(f[1])}</label>${sel("fig.f_" + f[0], w, D1_FIELD_OPTS, "Not assessed")}`).join("")}
+<label for="${bid("fig.occFit")}">Does the declared occupation fit the expected activity?</label>${sel("fig.occFit", w, D1_OCC_OPTS, "Not assessed")}
+<p class="small" style="margin-top:10px">Screening: ${c.hits.filter(h => w.hits[h.id] && w.hits[h.id].dec).length} of ${c.hits.length} hits have a disposition${w.screen.run ? "" : " (screening not run yet)"}. Band: ${esc(bandOf(c, w) || "not rated yet")}.</p>`;
+  },
+  todo(c, w) {
+    const t = [], D = this, nd = D.tasks.filter(x => w.tasks[x.id] !== "done").length;
+    if (nd) t.push(nd + " task" + (nd === 1 ? "" : "s") + " not marked Done");
+    const un = c.docs.filter(d => !(w.docs[d.id] && w.docs[d.id].opened)).length; if (un) t.push(un + " document" + (un === 1 ? "" : "s") + " not opened");
+    if (!w.screen.run) t.push("Screening not run");
+    if (c.docs.some(d => w.docs[d.id] && w.docs[d.id].opened && !w.docs[d.id].dec)) t.push("A document is open without a decision");
+    if (D1_FIELDS.some(f => !w.fig["f_" + f[0]])) t.push("Field comparison not complete");
+    if (!w.fig.income || !w.fig.expected) t.push("Income and expected credits not recorded");
+    if (!w.fig.occFit) t.push("Occupation fit not assessed");
+    if (!allRated(c, w)) t.push("Risk factors not all picked");
+    if (!w.dec) t.push("Decision not chosen"); if (!(w.reason || "").trim()) t.push("Reason not typed");
+    if (w.dec === "hold" && !D.requests.some(r => w.req[r.id])) t.push("No documents named for the hold");
+    if (!(w.note || "").trim()) t.push("Case note empty");
+    return t;
+  },
+  evidence(t, c, w) {
+    const op = id => !!(w.docs[id] && w.docs[id].opened), dc = id => !!(w.docs[id] && w.docs[id].dec);
+    switch (t) {
+      case "id": return op("id1") && dc("id1");
+      case "xdoc": return c.docs.every(d => op(d.id)) && !!w.fig.f_name && !!w.fig.f_dob;
+      case "addr": return op("poa") && dc("poa") && !!w.fig.f_addr;
+      case "occ": return !!w.fig.occFit;
+      case "exp": return !!w.fig.income && !!w.fig.expected;
+      case "screen": return w.screen.run && c.hits.every(h => w.hits[h.id] && w.hits[h.id].dec);
+      case "rate": return allRated(c, w);
+      case "decide": return !!w.dec && !!(w.reason || "").trim();
+    }
+    return false;
+  },
+  judge(c, w) { return judge1(c, w, this); },
+  key(c) { return key1(c); }
+};
+
+function identNamed(text) { return Object.keys(IDENT_RE).filter(k => IDENT_RE[k].test(text || "")); }
+function hitWhy(c, h, th) {
+  const lab = th.diff.map(k => IDENT_NAME[k]);
+  if (th.disp === "false") return `It differs from the customer on ${lab.join(", ")}. List entry: date of birth ${h.dob}, nationality ${h.nat}, place ${h.place}, role ${h.role}. Customer: ${fmtD(c.ident.dob)}, ${c.ident.nat}, ${c.ident.place}, ${c.ident.role}.`;
+  if (th.disp === "possible") return `The entry does not give enough to separate the customer from it (date of birth ${h.dob}, role ${h.role}). Nothing clears it and nothing confirms it. Record a possible match and get more detail.`;
+  return `Date of birth, nationality and place match the list entry (${h.dob}, ${h.nat}, ${h.place}). Matching identifiers confirm it; a role difference alone does not clear it.`;
+}
+const HITDEC_EXPECT = { false: "False match", possible: "Possible match (needs more info)", true: "True match (escalate)" };
+function facWhy(c, id, allowed) {
+  if (id === "ch_chan") return `Channel on this case: ${c.cust.channel}. ` + (allowed[0] === "M" ? "A fully digital channel with no video check is a step up in channel risk." : "Face to face and assisted channels are Low here.");
+  if (id === "g_nat" || id === "g_res") return COUNTRY_RULE;
+  if (id === "c_pep") return allowed[0] === "H" ? "The PEP list entry matches on identifiers, so PEP status is High." : "No confirmed PEP link.";
+  if (id === "c_occ" || id === "g_funds") return allowed[0] === "L" ? "Nothing in the file raises this factor." : "The declared income and the expected credits do not fit and no document explains it.";
+  return "Nothing in the file raises this factor.";
+}
+function judge1(c, w, D) {
+  const T = c.truth, G = [], ST = [], rows = [], N = [], secs = [];
+  const gap = (tag, field, expected, did, why, sec) => { G.push({ tag, field, expected, did, why, sec }); if (sec && !secs.includes(sec)) secs.push(sec); };
+  /* documents */
+  let docOk = 0;
+  c.docs.forEach(doc => {
+    const dw = w.docs[doc.id] || {}, dec = dw.dec || "", okSet = T.docDec[doc.id], exp = okSet.map(x => decName(DOC_DEC, x)).join(" or ");
+    let did, ok = false;
+    if (!dec) { did = dw.opened ? "Opened, no decision" : "Not opened, no decision"; gap("doc-" + doc.id, doc.type + ": decision", exp, did, T.docWhy[doc.id] + " Every document needs a decision.", "ch1-check"); }
+    else if (!okSet.includes(dec)) { did = decName(DOC_DEC, dec); gap("doc-" + doc.id, doc.type + ": decision", exp, did, T.docWhy[doc.id], "ch1-check"); }
+    else { did = decName(DOC_DEC, dec); ok = true; docOk++; if (!(dw.reason || "").trim()) gap("docreason-" + doc.id, doc.type + ": reason", "A typed reason", "Reason left empty", "A decision on a document needs a written reason in the file.", "ch0-reason"); }
+    rows.push({ field: doc.type + " decision", expected: exp, did: did || "None", ok });
+  });
+  if (docOk === c.docs.length) ST.push(`All ${docOk} document decisions match the key.`); else if (docOk * 2 >= c.docs.length) ST.push(`${docOk} of ${c.docs.length} document decisions match the key.`);
+  /* field comparison */
+  let fOk = 0;
+  D1_FIELDS.forEach(f => {
+    const k = f[0], exp = T.f[k], got = w.fig["f_" + k] || "", ok = exp === "na" ? (got === "" || got === "na" || got === "agree") : got === exp;
+    const expTxt = decName(D1_FIELD_OPTS, exp) + ". " + T.fw[k];
+    if (ok) fOk++; else gap("fields-" + k, f[1], expTxt, got ? decName(D1_FIELD_OPTS, got) : "Not assessed",
+      !got ? "The comparison was never recorded. Mismatches are how many cases are solved." : exp === "conflict" ? "A real difference was not called a conflict. A mismatch needs a verifying document request, not a guess." : exp === "format" || exp === "agree" ? "Raising a format difference as a real conflict sends a clean file to hold." : "There was nothing to compare.", exp === "format" ? "ch1-example" : "ch1-check");
+    rows.push({ field: "Field: " + f[1], expected: decName(D1_FIELD_OPTS, exp), did: got ? decName(D1_FIELD_OPTS, got) : "Not assessed", ok });
+  });
+  if (fOk === 4) ST.push("All four field comparisons match the key."); else if (fOk >= 2) ST.push(`${fOk} of 4 field comparisons match the key.`);
+  /* figures and occupation fit */
+  [["income", "Declared monthly income", T.income], ["expected", "Expected monthly credits", T.expected]].forEach(x => {
+    const got = w.fig[x[0]], ok = got !== undefined && got !== "" && Math.abs(Number(got) - x[2]) <= 1;
+    const did = got === undefined || got === "" ? "Not recorded" : money(got);
+    if (!ok) gap("fig-" + x[0], x[1], money(x[2]) + " (as written on the form)", did, "Record expected activity exactly as the customer declared it. Later review compares the account against this figure.", "ch1-cdd");
+    rows.push({ field: x[1], expected: money(x[2]), did, ok });
+  });
+  { const exp = T.occFit, got = w.fig.occFit || "", ok = exp === got;
+    if (!ok) gap("occ", "Occupation against expected activity", decName(D1_OCC_OPTS, exp), got ? decName(D1_OCC_OPTS, got) : "Not assessed", exp === "fit" ? "Income and expected credits are close. Calling a fitting file odd adds work with no reason." : exp === "nofit_expl" ? "The activity is far above the pay, and a document in the file explains it. Name that document." : "The expected credits are far above the declared income and no independent document explains the gap. Never decide on occupation alone, but do not skip the question.", "ch1-cdd");
+    else ST.push("Occupation fit judged correctly: " + decName(D1_OCC_OPTS, exp) + ".");
+    rows.push({ field: "Occupation fit", expected: decName(D1_OCC_OPTS, exp), did: got ? decName(D1_OCC_OPTS, got) : "Not assessed", ok }); }
+  /* screening */
+  let hOk = 0;
+  if (!w.screen.run) { gap("screen", "Screening", "Run screening on the customer name", "Never run", "Without screening nothing is cleared or escalated. A file cannot be approved unscreened.", "ch4-screening"); rows.push({ field: "Screening run", expected: "Run", did: "Never run", ok: false }); }
+  else if (!c.hits.length) { ST.push("Screening run. No hits were returned, nothing to dispose."); rows.push({ field: "Screening run", expected: "Run", did: "Run", ok: true }); }
+  c.hits.forEach(h => {
+    const hw = w.hits[h.id] || {}, th = T.hits[h.id], dec = hw.dec || "", reason = hw.reason || "", ok = dec === th.disp;
+    if (w.screen.run) {
+      if (!dec) gap("hit-" + h.id, "Hit: " + h.matched + " (" + h.list + ")", HITDEC_EXPECT[th.disp], "No disposition", hitWhy(c, h, th), "ch4-compare");
+      else if (!ok) gap("hit-" + h.id, "Hit: " + h.matched + " (" + h.list + ")", HITDEC_EXPECT[th.disp], decName(HIT_DEC, dec), hitWhy(c, h, th), "ch4-compare");
+      else {
+        const named = identNamed(reason);
+        if (!named.length) gap("hitreason-" + h.id, "Hit reason: " + h.matched, "A reason that names the identifiers compared (date of birth, nationality, place, role)", reason.trim() ? `"${reason.trim()}"` : "Reason left empty", "A hit is cleared only by comparing named identifiers. A reason without them cannot be checked later.", "ch4-compare");
+        else if (th.disp === "false" && !th.diff.some(k => named.includes(k))) gap("hitreason-" + h.id, "Hit reason: " + h.matched, "Name an identifier that separates the customer from the entry: " + th.diff.map(k => IDENT_NAME[k]).join(", "), "You named: " + named.map(k => IDENT_NAME[k]).join(", "), "The identifiers you named do not separate the customer from the entry. Clearing on a matching identifier proves nothing.", "ch4-compare");
+        else { hOk++; ST.push(`Hit "${h.matched}" disposed correctly, with identifiers named (${named.map(k => IDENT_NAME[k]).join(", ")}).`); }
+      }
+      rows.push({ field: "Hit: " + h.matched, expected: HITDEC_EXPECT[th.disp], did: dec ? decName(HIT_DEC, dec) : "No disposition", ok });
+    }
+  });
+  /* risk factors and band */
+  const ownBand = bandOf(c, w);
+  if (!T.noRate) {
+    let fk = 0, nf = 0;
+    DESKS.d1.factors.forEach(f => {
+      if (f.na) return; nf++; const got = w.factors[f.id], al = T.fac[f.id], ok = !!got && al.includes(got);
+      if (ok) fk++; else gap("factor-" + f.id, "Risk factor: " + f.label, al.map(x => LVL[x]).join(" or "), got ? LVL[got] : "Not picked", facWhy(c, f.id, al), "ch2-rating");
+      rows.push({ field: "Risk factor: " + f.label, expected: al.map(x => LVL[x]).join(" or "), did: got ? LVL[got] : "Not picked", ok });
+    });
+    if (fk === nf) ST.push("All risk factors match the key."); else if (fk >= nf - 2 && fk) ST.push(`${fk} of ${nf} risk factors match the key.`);
+    const bok = !!ownBand && T.band.includes(ownBand);
+    if (!bok) gap("band", "Final band", T.band.join(" or "), ownBand || "No band", "The highest single factor sets the band unless a documented reason says otherwise.", "ch2-rating");
+    rows.push({ field: "Final band", expected: T.band.join(" or "), did: ownBand || "No band", ok: bok });
+  }
+  if (w.ov.band) {
+    const rs = (w.ov.reason || "").trim(), words = rs.split(/\s+/).filter(Boolean).length, sug = suggestBand(c, w), lower = BANDS.indexOf(w.ov.band) < BANDS.indexOf(sug);
+    if (rs.length < 25 || words < 5 || GENERIC_RE.test(rs)) gap("override", "Band override reason", "A typed reason that names the record or fact behind a different band", rs ? `"${rs}"` : "Empty", "An override with no rationale is a standard audit finding.", "ch2-override");
+    else if (lower && !MITIG_RE.test(rs)) gap("override", "Band override reason", "A reason that names the record that lowers the band", `"${rs}"`, "Lowering a band needs a named mitigating record. Lowering it to avoid work shows in the audit trail.", "ch2-override");
+    else ST.push("Your band override carried a typed reason that names a fact.");
+  }
+  /* decision */
+  const sel1 = w.dec, dl = id => (D.decisions.find(x => x.id === id) || {}).label, expD = T.dec.map(dl).join(" or ");
+  const DWHY = { clear: "The file is clear, or a document in it explains the oddity. Holding or escalating it adds no protection.", verify: "An unresolved mismatch or gap needs a verifying document request, not a guess. Approving it, or declining it without evidence, is wrong.", decline: "The file shows signs of alteration, or a true list match. Compliance acts on it. Analysts escalate and do not tell the customer why.", edd: "A true PEP match changes how hard you look, not what you conclude. It needs enhanced due diligence and senior approval." };
+  if (!sel1) gap("dec", "Decision", expD, "No decision", DWHY[T.outcome], "ch2-levels");
+  else if (T.dec.includes(sel1)) ST.push(`Decision matches the key: ${dl(sel1)}.`);
+  else if (T.alt.includes(sel1)) ST.push(`Decision "${dl(sel1)}" is acceptable. The file already shows signs of alteration, so "${expD}" was the stronger step.`);
+  else if (sel1 === "approve_rdd" && !T.rddOk && T.dec.includes("approve_add")) {
+    const nl = Object.keys(T.fac).filter(k => !(T.fac[k].length === 1 && T.fac[k][0] === "L")).map(k => (D.factors.find(f => f.id === k) || {}).label);
+    gap("rdd", "Reduced due diligence rule", "Average due diligence. Reduced is allowed only if every factor is Low and screening is clean.", "Approve at reduced due diligence", `Factor not Low: ${nl.join(", ")}. Use average due diligence.`, "ch2-levels");
+  } else gap("dec", "Decision", expD, dl(sel1), DWHY[T.outcome], "ch2-levels");
+  if (sel1 === "approve_rdd" && T.rddOk === false && !G.some(g => g.tag === "rdd") && !T.dec.includes("approve_rdd") && T.outcome !== "clear") { /* already named as a decision gap */ }
+  /* requests */
+  if (sel1 === "hold" && T.req.length) {
+    const names = ids => ids.map(i => (D.requests.find(r => r.id === i) || {}).label).join(" or ");
+    T.req.forEach((grp, i) => { if (grp.some(x => w.req[x])) ST.push(`You named a document that settles it: ${grp.filter(x => w.req[x]).map(x => (D.requests.find(r => r.id === x) || {}).label).join("; ")}.`); else gap("req-" + i, "Documents requested", names(grp), D.requests.filter(r => w.req[r.id]).map(r => r.label).join("; ") || "No document named", "A hold must name the verifying document that would settle the difference.", "ch1-check"); });
+    if (w.req.r_selfletter) gap("req-self", "Customer's own note requested", "A document from an independent source", "You ticked the customer's own note", "Desk rule 3: the customer's own note does not settle a difference between documents.", "ch1-check");
+  }
+  /* reason, single fact, note */
+  const rsn = (w.reason || "").trim();
+  if (w.dec) {
+    if (rsn.length < 20 || GENERIC_RE.test(rsn) || !FACT_RE.test(rsn)) gap("reason", "Decision reason", "A reason that names the fact or record behind the decision", rsn ? `"${rsn}"` : "Empty", "Every decision needs a written reason. \"Looks fine\" is not a reason an auditor can test.", "ch0-reason");
+    else ST.push("Your decision reason names a fact or record.");
+    if (SINGLE_RE.test(rsn) && !DOCFACT_RE.test(rsn.replace(SINGLE_RE, ""))) gap("single", "Reason rests on one fact", "A reason that cites a document or an identifier, not nationality, amount or occupation alone", `"${rsn}"`, "Never decide on nationality, amount or occupation alone.", "ch1-mistakes");
+  }
+  if ((w.note || "").trim().length < 40) gap("note", "Case note", "What I checked, what I found, what I decided, why", w.note ? `"${w.note.trim()}"` : "Empty", "The note is what the next person reads. Four short parts are enough.", "ch0-reason"); else ST.push("You wrote a case note for the file.");
+  /* tasks against evidence */
+  const tasks = D.tasks.map(t => { const ev = D.evidence(t.id, c, w), m = w.tasks[t.id] || "not", flag = m === "done" && !ev; if (flag) gap("task-" + t.id, "Task: " + t.name, "Done only after the work is recorded", "Marked Done with no work recorded", "A task marked Done without evidence in the file is treated as not done.", "ch0-flow"); return { name: t.name, marked: stName(m), note: ev ? "Work recorded for this task." : "No work recorded for this task.", flag }; });
+  /* audit trail findings */
+  c.docs.forEach(d => { if (!(w.docs[d.id] && w.docs[d.id].opened)) N.push(`You never opened the ${d.type}${d.id === "id2" ? " (the second ID)" : ""}${T.docDec[d.id][0] !== "acc" || d.id === "sup" || d.id === "id2" ? ". It holds a record that bears on the decision" : ""}.`); });
+  if (!w.screen.run) N.push("You never ran screening.");
+  if (w.ov.band) N.push("You overrode the suggested band. The audit trail records it with the time.");
+  const secList = secs.length ? secs : ["ch1-check", "ch2-rating", "ch4-compare"];
+  return { strong: ST, gaps: G, rows, tasks, auditNotes: N, truthText: T.text, read: secList.map(s => ({ sec: s })) };
+}
+function key1(c) {
+  const T = c.truth, D = DESKS.d1, dl = id => (D.decisions.find(x => x.id === id) || {}).label;
+  const hl = id => (D.requests.find(r => r.id === id) || {}).label;
+  return `<table class="res-t"><tbody>
+<tr><th>Decision</th><td>${T.dec.map(dl).join(" or ")}${T.alt.length ? ` (acceptable: ${T.alt.map(dl).join(", ")})` : ""}</td></tr>
+${T.req.length ? `<tr><th>Documents to request</th><td>${T.req.map(g => g.map(hl).join(" or ")).join("; and ")}</td></tr>` : ""}
+<tr><th>Band</th><td>${T.noRate ? "Not scored (the file is declined and escalated)" : T.band.join(" or ")}</td></tr>
+<tr><th>Reduced due diligence allowed</th><td>${T.rddOk ? "Yes" : "No"}</td></tr>
+<tr><th>Fields</th><td>${D1_FIELDS.map(f => `${esc(f[1])}: ${esc(decName(D1_FIELD_OPTS, T.f[f[0]]))}. ${esc(T.fw[f[0]])}`).join("<br>")}</td></tr>
+<tr><th>Documents</th><td>${c.docs.map(d => `${esc(d.type)}: ${T.docDec[d.id].map(x => decName(DOC_DEC, x)).join(" or ")}. ${esc(T.docWhy[d.id])}`).join("<br>")}</td></tr>
+<tr><th>Screening</th><td>${c.hits.length ? c.hits.map(h => `${esc(h.matched)}: ${esc(HITDEC_EXPECT[T.hits[h.id].disp])}. ${esc(hitWhy(c, h, T.hits[h.id]))}`).join("<br>") : "No hits."}</td></tr>
+<tr><th>Figures</th><td>Income ${money(T.income)}. Expected credits ${money(T.expected)}. Occupation fit: ${esc(decName(D1_OCC_OPTS, T.occFit))}.</td></tr></tbody></table>`;
+}
+
+/* ===== handbook_content.js: chapters as data. Facts come from the owner's brief (sections 6 and 7). Nothing here was checked against primary text by the build. ===== */
+const SRC = [
+  { id: 1, n: "BSP MORB Part IX, AML/CFT Regulations", url: "https://www.bsp.gov.ph/Regulations/MORB/2023_MORB/2023_MORB_P9/2023_Part%20IX_01_AML%20CFT%20Regulations.pdf", r: "Primary", note: "The site blocks automated fetching. Quote only what you can verify, or paste the text." },
+  { id: 2, n: "BSP M-2024-021 (beneficial ownership, thematic review)", url: "https://www.bsp.gov.ph/Regulations/Issuances/2024/M-2024-021.pdf", r: "Primary" },
+  { id: 3, n: "BSP M-2023-029 (PEP due diligence), as reported in a news article", url: "https://mb.com.ph/2023/10/12/article-1213", r: "Secondary", note: "News report of the memorandum. Find the memorandum itself." },
+  { id: 4, n: "BSP M-2024-026 (National ID acceptance), as reported in a PSA release", url: "https://psa.gov.ph/content/psa-welcomes-bsp-issuance-digital-national-id-acceptance-use-national-id-authentication", r: "Secondary", note: "Government release about a BSP memorandum, not the memorandum. Check the memo." },
+  { id: 5, n: "2018 AMLA IRR, table of contents (Rule 18 CDD sections: EDD, reduced due diligence, failure to complete CDD, CDD and tipping off)", url: "https://appointment.sec.gov.ph/wp-content/uploads/2020/02/IRR_AML.pdf", r: "Primary", note: "Read the text." },
+  { id: 6, n: "IRR Rule 18 summary and the average due diligence default", url: "https://www.sanctionscanner.com/blog/kyc-requirements-in-philippines-1185", r: "Vendor" },
+  { id: 7, n: "BSP circular letter on documenting the risk profile and CDD standard (CL-2023-054)", url: "https://www.scribd.com/document/686349201/BSP-CL-2023-054", r: "Secondary", note: "Secondary copy. Find the BSP original." },
+  { id: 8, n: "SEC revised beneficial ownership rules, law firm summary", url: "https://www.quisumbingtorres.com/en/alerts/2026/01/sec-issues-revised-beneficial-ownership-rules", r: "Secondary" },
+  { id: 9, n: "EDD for cash withdrawals above PHP 500,000 (news)", url: "https://business.inquirer.net/573154/rules-for-big-cash-withdrawals-tweaked", r: "Secondary" },
+  { id: 10, n: "Customer risk rating factors", url: "https://regulaforensics.com/blog/risk-based-approach-in-kyc/", r: "Vendor" },
+  { id: 11, n: "Customer risk rating: an override needs a reason", url: "https://www.sardine.ai/learn/customer-risk-rating", r: "Vendor" },
+  { id: 12, n: "Periodic review cadence", url: "https://ey.com/en_us/insights/financial-services/kyc-refresh-effective-risk-based-program", r: "Secondary" },
+  { id: 13, n: "Source of funds and source of wealth definitions (NZ bank, common practice only)", url: "https://www.anz.co.nz/sourcewealthfunds", r: "Secondary" },
+  { id: 14, n: "Adverse media weighing", url: "https://www.lexisnexis.com/blogs/gb/b/compliance-risk-due-diligence/posts/weighing-an-adverse-press-result", r: "Vendor" },
+  { id: 15, n: "Screening alert decisions and four-eyes review (design reference, vendor docs)", url: "https://docs.oracle.com/en/industries/financial-services/ofs-analytical-applications/customer-screening/8.1.2.10.0/csoug/alert-decision.html", r: "Vendor" },
+  { id: 16, n: "KYC customer dashboard fields (design reference, vendor docs)", url: "https://docs.oracle.com/en/industries/financial-services/ofs-analytical-applications/enterprise-case-management/8.1.2.10.0/ecgug/using-kyc-customer-dashboard-tab.html", r: "Vendor" },
+  { id: 17, n: "Task and workflow model (design reference)", url: "https://www.moodys.com/web/en/us/insights/corporations/what-are-the-essentials-of-automating-unified-risk-management.html", r: "Vendor" },
+  { id: 18, n: "FATF and Egmont Group, Concealment of Beneficial Ownership (2018)", url: "https://www.fatf-gafi.org/en/publications/methodsandtrends/documents/concealment-beneficial-ownership.html", r: "Primary", note: "Read the report and Annex E, indicators." },
+  { id: 19, n: "FATF, Professional Money Laundering (2018)", url: "https://www.fatf-gafi.org/en/publications/methodsandtrends/documents/professional-money-laundering.html", r: "Primary" },
+  { id: 20, n: "FATF, Guidance on Beneficial Ownership of Legal Persons (2023)", url: "https://www.fatf-gafi.org/en/publications/Fatfrecommendations/Guidance-Beneficial-Ownership-Legal-Persons.html", r: "Primary" },
+  { id: 21, n: "World Bank StAR, Signatures for Sale (2022)", url: "https://star.worldbank.org/sites/default/files/2022-04/StAR-nominees_final.pdf", r: "Primary" },
+  { id: 22, n: "Bangladesh Bank heist and RCBC accounts (Rappler, news)", url: "https://www.rappler.com/business/153247-amlc-charges-rcbc-bangladesh-bank/", r: "Secondary" },
+  { id: 23, n: "Bangladesh Bank heist background (PCIJ, news)", url: "https://pcij.org/2020/09/21/what-went-before-the-bangladesh-bank-heist/", r: "Secondary" },
+  { id: 24, n: "AMLC POGO risk assessment, as reported", url: "https://asgam.com/?p=37842", r: "Secondary" },
+  { id: 25, n: "Entry-level job requirements seen in 2026 postings: what a KYC analyst does (job ad)", url: "https://www.accenture.com/ph-en/careers/jobdetails?id=R00305371_en", r: "Vendor" }
+];
+/* tag helper: ids of sources in SRC, a short note. Every tagged statement carries "Check the primary text": the build never opened a primary text. */
+const T = (src, note) => ({ src, note: note || "" });
+const P = (x, tag) => ({ t: "p", x, tag });
+const UL = (items, tag) => ({ t: "ul", items, tag });
+const OL = (items, tag) => ({ t: "ol", items, tag });
+const TBL = (head, rows, tag) => ({ t: "tbl", head, rows, tag });
+const EX = x => ({ t: "ex", x });
+const MIS = items => ({ t: "mis", items });
+const TERMS = items => ({ t: "terms", items });
+const GLOSS = "Plain-language glosses written for this app. Not verified against a source.";
+
+const HB = [
+  { id: "ch0", n: 0, title: "How a KYC desk day works", secs: [
+    { id: "ch0-flow", h: "The day in short", b: [P("Work arrives as a queue of cases. You open a case, collect and check facts, screen the names, rate the risk, decide, and write a short reason. Another person may review it (four eyes).")] },
+    { id: "ch0-platform", h: "What real platforms do", b: [P("Real KYC platforms break a customer journey into tasks such as identity verification, sanctions screening and document collection, all under rules the institution sets, with case notes and a history trail.", T([15, 16, 17], "platform descriptions"))] },
+    { id: "ch0-risk", h: "Risk drives effort", b: [P("Risk drives effort. Low risk gets lighter checks. High risk gets deeper checks and more approvals.")] },
+    { id: "ch0-reason", h: "Every decision needs a reason", b: [P("Every decision needs a written reason and evidence in the file. If you cannot show it, an auditor will treat it as not done.")] },
+    { id: "ch0-example", h: "Worked example", b: [EX("A practice day. You take a case from the queue. You open the ID, the proof of address and the form, and tick each task only when its work is done. You screen the name, rate each risk factor, then decide and write four short parts: what I checked, what I found, what I decided, why. The audit trail records every step with a time, and the result screen compares it with what you marked Done.")] },
+    { id: "ch0-mistakes", h: "Common mistakes", b: [MIS(["Marking a task Done without opening the document it covers.", "Writing \"looks fine\" as the reason.", "Leaving the reason empty because the answer seems obvious."])] },
+    { id: "ch0-terms", h: "Terms", b: [TERMS([["KYC", "Know your customer: the checks a firm does to know who a customer is."], ["Four-eyes", "A second person reviews a decision before it is final."], ["QA", "Quality assurance: a check of finished work against the standard."]])] }
+  ] },
+  { id: "ch1", n: 1, title: "Individual CDD", desks: ["d1"], secs: [
+    { id: "ch1-cdd", h: "What CDD is", b: [
+      P("CDD means knowing who the customer is, checking it against reliable independent sources, understanding why they want the account, and watching the account afterwards."),
+      P("A Philippine compliance source lists six CDD measures from the 2018 IRR Rule 18:", T([6, 5], "compliance source on IRR Rule 18")),
+      OL(["Identify the customer.", "Verify the customer.", "Identify and verify agents.", "Verify beneficial ownership.", "Determine the purpose of the relationship.", "Monitor on an ongoing basis."], T([6, 5], "IRR Rule 18"))] },
+    { id: "ch1-law", h: "The Philippine rule", b: [P("Philippine rules require a risk-based approach to CDD, and the BSP's AML rules (MORB Part IX) describe ongoing monitoring and periodic screening as part of CDD.", T([1], "BSP MORB Part IX"))] },
+    { id: "ch1-ids", h: "Valid IDs", b: [
+      P("Institutions publish their own lists of acceptable IDs. The common ones include passport, driver's licence, PRC ID, UMID or SSS ID, GSIS e-card, PhilSys national ID or ePhilID, postal ID, voter's ID and others. Lists differ by institution. Some institutions accept one primary ID or two secondary IDs.", T([], "institution lists; no source link in the list")),
+      P("In this app the practice institution is invented and its desk rules are shown on the Profile tab of each case. They are practice rules, not law.")] },
+    { id: "ch1-natid", h: "National ID", b: [P("BSP Memorandum M-2024-026 requires supervised institutions to accept all formats of the National ID, including digital, as a valid primary proof of identity, subject to authentication.", T([4], "PSA release on the BSP memo"))] },
+    { id: "ch1-check", h: "What to check in a document", b: [UL(["Expiry.", "Name order and spelling.", "Date of birth.", "Photo.", "Signs of alteration.", "Whether it matches the application form and the other documents."]), P("When two documents disagree, ask for a document from an independent source. Do not guess which one is right.")] },
+    { id: "ch1-example", h: "Worked example", b: [EX("The ID says \"Dela Cruz, Maria Santos\", the form says \"Maria S. Dela Cruz\", and the proof of address says \"Ma. Santos Dela Cruz\". These are likely format differences. Date of birth and address agree. Accept, note the variants, and move on.")] },
+    { id: "ch1-mistakes", h: "Common mistakes", b: [MIS(["Accepting an expired ID.", "Treating a different date of birth as a typo without asking.", "Deciding on nationality or occupation alone.", "Writing \"looks fine\" as the reason."])] },
+    { id: "ch1-terms", h: "Terms", b: [TERMS([["CDD", "Customer due diligence: knowing who the customer is, checking it, understanding the purpose of the account, and watching it afterwards."], ["AMLA", "The Anti-Money Laundering Act of the Philippines."], ["AMLC", "The Anti-Money Laundering Council."], ["BSP", "Bangko Sentral ng Pilipinas, the central bank."], ["Covered person", "A firm that must follow the AML rules."]])] }
+  ] },
+  { id: "ch2", n: 2, title: "Risk rating", desks: ["d1", "d2"], secs: [
+    { id: "ch2-rating", h: "What a rating does", b: [P("Customer risk rating turns facts into Low, Medium or High, which then decides the level of due diligence and how often the file is reviewed. Common factor groups are customer, geography, product or service, and delivery channel.", T([10], "vendor guidance")),
+      TBL(["Group", "Examples of factors"], [["Customer", "Customer type, occupation, ownership complexity, PEP status"], ["Geography", "Residence, nationality, where the funds come from"], ["Product or service", "What the customer asked for"], ["Delivery channel", "Face to face, assisted digital, fully digital"]])] },
+    { id: "ch2-levels", h: "Levels of diligence", b: [P("Philippine rules use three levels of diligence: reduced (low risk), average (medium risk, the default) and enhanced (high risk). The IRR text says its requirements are for average due diligence unless stated otherwise.", T([6, 5], "secondary source quoting the IRR")),
+      TBL(["Level", "Risk", "Note"], [["Reduced due diligence", "Low", "Allowed in this app only if every factor is Low and screening is clean"], ["Average due diligence", "Medium", "The default"], ["Enhanced due diligence", "High", "More information, evidence and senior approval"]]),
+      P("The institution must document how a customer was risk-profiled and which standard of CDD was applied.", T([7], "BSP circular letter, secondary copy"))] },
+    { id: "ch2-override", h: "Overrides", b: [P("A manual override of a system rating must carry a documented, defensible reason. An override with no rationale is a standard audit finding.", T([11], "vendor guidance"))] },
+    { id: "ch2-app", h: "How this app suggests a band", b: [P("In this app the highest single factor sets the suggested band. You pick each factor yourself. You may override the band, but you must type a reason that names the fact or record behind it. The country list and the desk rules in the cases are invented.")] },
+    { id: "ch2-example", h: "Worked example", b: [EX("A salaried employee with a local ID, face to face, simple product and clean screening is Low. The same person opening through a fully digital channel with no video check may move up a notch on channel risk. The reason is the channel, not the person.")] },
+    { id: "ch2-mistakes", h: "Common mistakes", b: [MIS(["Letting the highest score hide a mitigating fact without writing it.", "Lowering a rating to avoid the extra work (the audit trail will show it)."])] },
+    { id: "ch2-terms", h: "Terms", b: [TERMS([["Risk rating", "Low, Medium or High, set from the risk factors."], ["Override", "Changing a rating by hand. It needs a typed reason."], ["RDD", "Reduced due diligence, for low risk."], ["ADD", "Average due diligence, the default."], ["EDD", "Enhanced due diligence, for high risk."]])] }
+  ] },
+  { id: "ch3", n: 3, title: "Business customers and beneficial ownership", desks: ["d2"], stub: "Planned for milestone 2 (with Desk 2)." },
+  { id: "ch4", n: 4, title: "Screening and adverse media at onboarding", desks: ["d1"], secs: [
+    { id: "ch4-screening", h: "What screening is", b: [P("Screening compares names against sanctions lists, PEP lists and adverse media. A potential match is not a confirmed match. Potential matches need investigation and a recorded disposition.", T([14, 15], "vendor and practitioner guidance"))] },
+    { id: "ch4-compare", h: "How to clear or confirm a hit", b: [P("To clear or confirm a hit, compare more than the name:", T([14, 15], "practitioner guidance")),
+      TBL(["Identifier", "Ask"], [["Date of birth", "Does it match the list entry?"], ["Nationality", "Same country?"], ["Place of residence or business", "Same place?"], ["Role", "Same job or public position?"]]),
+      P("Record which identifiers you compared. A reason that names none cannot be checked later.")] },
+    { id: "ch4-sanctions", h: "Sanctions in the Philippines", b: [P("A confirmed target match must be frozen without delay and reported to AMLC. Analysts do not freeze or report themselves; compliance does.", T([1], "BSP MORB Part IX"))] },
+    { id: "ch4-media", h: "Adverse media, in order", b: [OL(["Confirm it is the same person (identity first).", "Judge source credibility: established publications, court records and regulatory notices carry more weight than anonymous posts.", "Separate substantiated allegations from speculation.", "Check recency and relevance to financial crime.", "Record what you searched, including follow-up searches that found nothing."], T([14], "LexisNexis and others"))] },
+    { id: "ch4-fatigue", h: "Alert fatigue", b: [P("Alert fatigue is real: analysts expecting false matches can dismiss a true one. Compare identifiers every time.")] },
+    { id: "ch4-example", h: "Worked example", b: [EX("A strong PEP hit names \"Rosario Valdez\", born 1958, a provincial board member. The customer is a nurse born 1991. Date of birth and role both differ. Disposition: false match, with the reason \"date of birth differs by 33 years and the entry is a public official, the customer is a nurse\". The hit is cleared on identifiers, never on the name alone and never on nationality alone.")] },
+    { id: "ch4-mistakes", h: "Common mistakes", b: [MIS(["Clearing a hit on nationality alone.", "Leaving the reason blank.", "Reading an article about a namesake."])] },
+    { id: "ch4-terms", h: "Terms", b: [TERMS([["Sanctions list", "A list of people and groups that firms must not deal with."], ["Adverse media", "News or public records that say something negative about a person."], ["False match", "The hit is a different person."], ["Possible match", "The hit cannot be cleared or confirmed yet. You need more information."], ["True match", "The hit is the same person. Escalate."], ["Disposition", "The recorded outcome for a hit, with the reason."], ["Tipping off", "Telling a customer that suspicion or a report is the reason for an action. Never do it."]])] }
+  ] },
+  { id: "ch5", n: 5, title: "EDD", desks: ["d3"], stub: "Planned for milestone 3 (with Desk 3)." },
+  { id: "ch6", n: 6, title: "Periodic and trigger review", desks: ["d4"], stub: "Planned for milestone 3 (with Desk 4)." },
+  { id: "ch7", n: 7, title: "How concealment shows up in a file (typologies)", desks: [], stub: "Planned for milestone 3. The Concealer's view already works on Desk 1; its result screen names the records that expose each gap." },
+  { id: "ch8", n: 8, title: "Glossary and sources", desks: [], stub: "The full glossary arrives in milestone 4. The source list is already at the bottom of every screen, and the index of terms below lists the terms of the finished chapters." }
+];
+
+/* ===== handbook.js: the built-in Handbook screen, search, terms index and the sources list. ===== */
+const REL_RANK = { Vendor: 0, Secondary: 1, Primary: 2 };
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+let hbRead = lsGet("hbread", {});
+function hl(text) {
+  const q = (S.hb.q || "").trim(), t = esc(text);
+  if (q.length < 2) return t;
+  return t.replace(new RegExp(escRe(esc(q)), "gi"), m => "<mark>" + m + "</mark>");
+}
+function chip(t) {
+  if (!t) return "";
+  if (!t.src.length) return `<button class="src N" data-act="src" data-src="">Not verified${t.note ? ": " + esc(t.note) : ""}</button><span class="chk">Check the primary text</span>`;
+  const rel = t.src.map(i => SRC.find(s => s.id === i).r).sort((a, b) => REL_RANK[a] - REL_RANK[b])[0], cls = rel === "Primary" ? "P" : rel === "Vendor" ? "V" : "S";
+  return `<button class="src ${cls}" data-act="src" data-src="${t.src.join(",")}">${rel}: source ${t.src.join(", ")}${t.note ? " (" + esc(t.note) + ")" : ""}</button><span class="chk">Check the primary text</span>`;
+}
+function blockHtml(b) {
+  switch (b.t) {
+    case "p": return `<p>${hl(b.x)}${chip(b.tag)}</p>`;
+    case "ul": return `<ul>${b.items.map(i => `<li>${hl(i)}</li>`).join("")}</ul>${chip(b.tag)}`;
+    case "ol": return `<ol>${b.items.map(i => `<li>${hl(i)}</li>`).join("")}</ol>${chip(b.tag)}`;
+    case "tbl": return `<table><thead><tr>${b.head.map(h => `<th>${hl(h)}</th>`).join("")}</tr></thead><tbody>${b.rows.map(r => `<tr>${r.map(c => `<td>${hl(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>${chip(b.tag)}`;
+    case "ex": return `<div class="ex"><b>Worked example</b><p>${hl(b.x)}</p></div>`;
+    case "mis": return `<div class="mis"><b>Common mistakes</b><ul>${b.items.map(i => `<li>${hl(i)}</li>`).join("")}</ul></div>`;
+    case "terms": return `<dl class="terms">${b.items.map(i => `<dt>${hl(i[0])}</dt><dd>${hl(i[1])}</dd>`).join("")}<p class="small">${GLOSS}</p></dl>`;
+  }
+  return "";
+}
+function secText(s) { return s.h + " " + s.b.map(b => b.x || (b.items || []).map(i => Array.isArray(i) ? i.join(" ") : i).join(" ") + " " + (b.rows ? b.rows.map(r => r.join(" ")).join(" ") : "")).join(" "); }
+function hbSecTitle(sec) {
+  const chId = sec.split("-")[0], ch = HB.find(c => c.id === chId); if (!ch) return sec;
+  const s = (ch.secs || []).find(x => x.id === sec);
+  return s ? "Ch " + ch.n + ": " + s.h : "Ch " + ch.n + ": " + ch.title + " (arrives in a later milestone)";
+}
+function hbOpen(ch, sec) { S.hb.ch = ch || "ch0"; S.hb.sec = sec || null; go("handbook", {}); }
+function hbSearch(q) {
+  q = (q || "").trim().toLowerCase(); if (q.length < 2) return [];
+  const out = [];
+  HB.forEach(ch => (ch.secs || []).forEach(s => { const tx = secText(s), i = tx.toLowerCase().indexOf(q); if (i >= 0) { const a = Math.max(0, i - 40), snip = (a ? "..." : "") + tx.slice(a, i + q.length + 60) + "..."; out.push({ ch, s, snip }); } }));
+  return out;
+}
+function hbResultsHtml() {
+  const q = (S.hb.q || "").trim();
+  if (q.length < 2) return "";
+  const r = hbSearch(q);
+  return `<div id="hb-res" aria-live="polite"><p class="small">${r.length} match${r.length === 1 ? "" : "es"} for "${esc(q)}"</p><ul style="list-style:none;padding:0;margin:0">${r.map(x => `<li><button class="linkbtn" data-act="hb-open" data-ch="${x.ch.id}" data-sec="${x.s.id}">Ch ${x.ch.n}: ${esc(x.s.h)}</button><div class="small">${hl(x.snip)}</div></li>`).join("")}</ul></div>`;
+}
+function hbSearchRefresh() { const e = $("#hb-res-wrap"); if (e) e.innerHTML = hbResultsHtml(); }
+function termsIndex() {
+  const all = []; HB.forEach(ch => (ch.secs || []).forEach(s => s.b.forEach(b => { if (b.t === "terms") b.items.forEach(i => all.push({ t: i[0], d: i[1], ch })); })));
+  all.sort((a, b) => a.t.localeCompare(b.t));
+  return `<h2>Index of terms</h2><p class="small">${GLOSS} The full glossary (Ch 8) arrives in milestone 4.</p><dl class="terms">${all.map(x => `<dt>${esc(x.t)} <button class="linkbtn" style="min-height:32px;font-weight:500" data-act="hb-open" data-ch="${x.ch.id}" data-sec="${x.ch.id}-terms">Ch ${x.ch.n}</button></dt><dd>${esc(x.d)}</dd>`).join("")}</dl>`;
+}
+VIEWS.handbook = function () {
+  const cur = S.hb.ch, ch = HB.find(c => c.id === cur), back = S.hb.from === "case" ? ["case", "Back to the case"] : S.hb.from === "result" ? ["result", "Back to the result"] : null;
+  const deskOf = c => (c.desks || []).map(d => "Desk " + DESK_META[d].n).join(", ");
+  const nav = `<nav class="card hbnav" aria-label="Handbook chapters"><label for="hb-q" style="margin-top:0">Search the Handbook</label><input type="search" id="hb-q" value="${esc(S.hb.q)}" placeholder="Type a word, for example expiry"><div id="hb-res-wrap">${hbResultsHtml()}</div>
+<ul>${HB.map(c => `<li><button class="${c.stub ? "stub" : ""}" data-act="hb-open" data-ch="${c.id}" aria-current="${cur === c.id}">Ch ${c.n} ${esc(c.title)}${deskOf(c) ? ` <span class="small">(${deskOf(c)})</span>` : ""}${c.stub ? ` <span class="small">not built yet</span>` : ""}</button></li>`).join("")}
+<li><button data-act="hb-terms" aria-current="${cur === "terms"}">Index of terms</button></li></ul></nav>`;
+  let main;
+  if (cur === "terms") main = termsIndex();
+  else if (ch.stub) main = `<h2>Ch ${ch.n}: ${esc(ch.title)}</h2><p>${esc(ch.stub)}</p><p class="small">Nothing is locked. This chapter is simply not written yet.</p>`;
+  else main = `<h2>Ch ${ch.n}: ${esc(ch.title)}</h2><p class="small">Statements with a source tag open the Sources list at the bottom of the page. Statements without a tag are practice guidance written for this app, not rules.</p>` +
+    ch.secs.map(s => `<section id="sec-${s.id}"><h3>${esc(s.h)}</h3>${s.b.map(blockHtml).join("")}</section>`).join("") +
+    `<label style="display:flex;gap:8px;align-items:center;min-height:44px;margin-top:16px"><input type="checkbox" data-act="hb-read" id="hb-read" ${hbRead[ch.id] ? "checked" : ""} style="width:22px;height:22px"> I have read this chapter (saved on this device only)</label>`;
+  return `<div class="crumb"><h1>Handbook</h1>${back ? `<button class="btn" data-act="go" data-view="${back[0]}">${back[1]}</button>` : ""}</div>
+<div class="callout small">Written from the owner's brief. The build did not open any primary text, so every sourced statement needs the primary text checked before you rely on it. The Handbook never locks a desk and never blocks a case.</div>
+<div class="hbwrap">${nav}<article class="card hb">${main}</article></div>`;
+};
+ACT["hb-terms"] = () => { S.hb.ch = "terms"; go("handbook", {}); };
+document.addEventListener("change", ev => { if (ev.target.id === "hb-read") { hbRead[S.hb.ch] = ev.target.checked; lsSet("hbread", hbRead); } });
+function renderSources() {
+  $("#srclist").innerHTML = SRC.map(s => `<li id="src-${s.id}"><span class="src ${s.r === "Primary" ? "P" : s.r === "Vendor" ? "V" : "S"}" style="cursor:default">${s.r}</span> <b>${s.id}.</b> ${esc(s.n)}.${s.note ? " " + esc(s.note) : ""}<br><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a></li>`).join("");
+}
+
+/* ===== home.js: home screen with the four desk cards, level switch and boot. ===== */
+VIEWS.home = function () {
+  const card = d => {
+    const m = DESK_META[d], built = !!DESKS[d], cnt = seat => ATT[d].filter(a => a.seat === seat).length;
+    return `<article class="card dcard" aria-label="${esc(m.name)}"><h2>Desk ${m.n}. ${esc(m.name)}</h2>
+<p><span class="tag ${built ? "ok" : "mute"}">${built ? "Open" : "Not built yet: " + esc(m.built.toLowerCase())}</span></p>
+<p class="what">${esc(m.plain)}</p><p class="small"><b>What you practise:</b> ${esc(m.practise)}</p>
+<p class="small">History on this desk: ${cnt("analyst")} case${cnt("analyst") === 1 ? "" : "s"} as Analyst, ${cnt("conceal")} in the Concealer's view.</p>
+<div class="seatsw" role="group" aria-label="Seat for desk ${m.n}">${seatBtns(d)}</div>
+<label for="lvl-${d}">Difficulty</label><select id="lvl-${d}" data-lvl="${d}">${[1, 2, 3, 4].map(n => `<option value="${n}" ${CFG.level[d] === n ? "selected" : ""}>${LEVELS[n]}</option>`).join("")}</select>
+<div class="row" style="margin-top:6px"><button class="btn pri grow" data-act="go" data-view="queue" data-desk="${d}" ${built ? "" : "disabled"}>${built ? "Open work queue" : "Work queue not built yet"}</button><button class="btn grow" data-act="hb-open" data-ch="${m.ch[0]}">Open Handbook chapter</button></div></article>`;
+  };
+  return `<div class="crumb"><h1>Choose a desk</h1></div>
+<p class="small" style="max-width:70ch">Every desk is open. Nothing is locked, and there are no points or streaks. You pick the desk, the seat and the difficulty. In the Analyst seat you work the file. In the Concealer's view you map where a paper file differs from the true picture and which record would show it.</p>
+<div class="desks">${DESK_ORDER.map(card).join("")}</div>`;
+};
+document.addEventListener("change", ev => { const e = ev.target; if (e.dataset && e.dataset.lvl) { CFG.level[e.dataset.lvl] = parseInt(e.value, 10); saveCfg(); } });
+
+(function boot() {
+  renderSources();
+  const dr = lsGet("draft", null);
+  if (dr && dr.desk && DESKS[dr.desk]) {
+    S.desk = dr.desk; ensureQueue(dr.desk);
+    if (dr.view === "handbook") { S.view = "handbook"; Object.assign(S.hb, dr.hb || {}); S.hb.sec = null; }
+    else if (dr.view === "queue") S.view = "queue";
+    else if ((dr.view === "case" || dr.view === "result") && dr.caseId && descOf(dr.desk, dr.caseId)) {
+      S.caseId = dr.caseId; const w = getW(S.desk, S.caseId, CFG.seat[S.desk], false);
+      S.view = w ? (w.done ? "result" : "case") : "queue";
+      if (w) w.last = Date.now();
+    } else if (VIEWS[dr.view] && dr.view !== "case" && dr.view !== "result") S.view = dr.view;
+  } else if (dr && (dr.view === "handbook" || dr.view === "score" || dr.view === "settings")) { S.view = dr.view; if (dr.hb) Object.assign(S.hb, dr.hb); S.hb.sec = null; }
+  render();
+  if (window.claude && window.claude.use) { try { window.claude.use("db").then(x => { DB = x || null; }, () => { }); } catch (e) { } }
+})();
+
+</script>
+</body>
+</html>
