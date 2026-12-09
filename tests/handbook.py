@@ -5,7 +5,7 @@ with sync_playwright() as p:
     for w in (1280, 390):
         pg = new_page(b, w)
         t = pg.inner_text('#srclist')
-        assert pg.locator('#srclist li').count() == 25
+        assert pg.locator('#srclist li').count() == 28
         for li in pg.locator('#srclist li').all():
             assert li.locator('.src').text_content().strip() in ('Primary', 'Secondary', 'Vendor') and li.locator('a[href^="https://"]').count() >= 1
         # from each desk card the right chapter opens

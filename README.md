@@ -45,6 +45,6 @@ Never edit `index.html` by hand. The build fails if an em dash or en dash gets i
 
 - Not run on real devices. All checks are Chromium in Playwright.
 - Handbook statements rest on secondary or vendor sources in places. The sites of BSP, SEC and FATF block automated fetching, so no primary text was opened. Every sourced statement shows "Check the primary text". Read the primary text before relying on any statement.
-- Thresholds (for example the 25 percent ownership line, PHP 15,000,000 wealth line, 12 month date rule) are invented practice rules.
+- Thresholds (for example the PHP 15,000,000 wealth line and the 12 month date rule) are invented practice rules. The 20 percent ownership line follows Philippine sources, but is not verified against the primary texts.
 - The optional Claude artifact database path for attempts is untested.
 - Not published. Ask the owner before publishing.
