@@ -46,7 +46,7 @@ DESK_ORDER.forEach(d => { Q[d] = lsGet(d + ".queue", null); WORK[d] = lsGet(d + 
 function pickV(r, level) { if (level == 1) return r() < .5 ? 0 : 1; if (level == 3) return r() < .5 ? 2 : 3; if (level == 2) { const x = r(); return x < .3 ? 0 : x < .6 ? 1 : x < .8 ? 2 : 3; } return Math.floor(r() * 4); }
 function newDesc(desk, force) {
   const D = DESKS[desk], q = Q[desk], n = q.n++, seed = hashSeed(CFG.seed, desk, n), r = rng(seed);
-  const shapes = D.shapes, shape = (force && force.shape) || (n < 4 ? shapes[(n + (seed % 4)) % 4] : pick(r, shapes));
+  const shapes = D.shapes, shape = (force && force.shape) || (n < 4 ? shapes[(n + (CFG.seed % 4)) % 4] : pick(r, shapes));
   const level = (force && force.level) || CFG.level[desk] || 2;
   const d = { id: D.prefix + "-" + (3000 + n), seed: (force && force.seed != null) ? force.seed : seed, shape, v: force && force.v != null ? force.v : pickV(r, level), risky: force && force.risky != null ? force.risky : r() < RISKY_SHARE, level, due: ri(r, -1, 5), age: ri(r, 0, 6), assigned: n < 2 ? "You" : "Unassigned", market: CFG.market };
   return d;
@@ -70,7 +70,7 @@ function flush() { clearTimeout(saveT); const w = curW(); if (w) accrue(w); if (
 function accrue(w) { const n = Date.now(); if (S.view === "case" && !w.done && document.visibilityState === "visible") w.elapsed += Math.min(n - w.last, 5000); w.last = n; }
 function log(txt) { const w = curW(); if (!w) return; const a = w.audit, l = a[a.length - 1]; if (l && l.x === txt) return; a.push({ t: Date.now(), x: txt }); }
 function hasWork(w) { return !!w && (w.audit.length > 1 || Object.keys(w.fig).length > 0 || !!w.reason || !!w.dec || !!w.note); }
-function statusOf(desk, desc, seat) { const w = getW(desk, desc.id, seat, false); if (w && w.done) return "Completed"; if (w && hasWork(w)) return "In progress"; return "Action required"; }
+function statusOf(desk, desc, seat) { const w = getW(desk, desc.id, seat, false); if (w && w.done) return "Completed"; if (w) return "In progress"; return "Action required"; }
 
 /* ----- app state ----- */
 const S = { view: "home", desk: "d1", caseId: null, qtab: "all", hb: { ch: "ch0", sec: null, q: "" }, armKey: false, armNew: false, stopped: false };
@@ -198,11 +198,12 @@ function strip(c, w) {
 const LOCK = `<svg class="lockic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z" fill="currentColor"/></svg>`;
 function locked(D, t, w) { return (t.needs || []).filter(n => w.tasks[n] !== "done"); }
 function taskList(c, w, D) {
-  return `<section class="card" aria-label="Task checklist"><h2>Tasks</h2><p class="small" style="margin:0 0 4px">You mark each task yourself.</p><ul class="tasks">` + D.tasks.map(t => {
+  const nd = D.tasks.filter(t => w.tasks[t.id] === "done").length, open = S.tasksOpen == null ? window.innerWidth >= 1000 : S.tasksOpen;
+  return `<details class="card" id="tasks" aria-label="Task checklist" ${open ? "open" : ""}><summary><h2 style="display:inline">Tasks (${nd} of ${D.tasks.length} done)</h2></summary><p class="small" style="margin:6px 0 4px">You mark each task yourself.</p><ul class="tasks">` + D.tasks.map(t => {
     const lk = locked(D, t, w), st = w.tasks[t.id] || "not";
     return `<li><div class="tn">${lk.length ? LOCK : ""}<span>${esc(t.name)}</span></div>${lk.length ? `<div class="need">Locked until done: ${lk.map(n => esc(D.tasks.find(x => x.id === n).name)).join(", ")}</div>` : ""}
 <label class="sr" for="${bid("tasks." + t.id)}">Status of ${esc(t.name)}</label>${sel("tasks." + t.id, w, TASK_ST.filter(x => !(lk.length && x[0] === "done")), null, false)}</li>`;
-  }).join("") + `</ul></section>`;
+  }).join("") + `</ul></details>`;
 }
 function analystPanes(c, w, D) {
   const tabs = D.tabs, cur = tabs.includes(w.tab) ? w.tab : tabs[0];
@@ -340,7 +341,7 @@ VIEWS.result = function () {
   const c = curC(), w = curW(), D = curD(), conceal = curSeat() === "conceal"; if (!c || !w) return `<div class="card">No result to show.</div>`;
   const res = conceal ? concealJudge(c, w, D) : D.judge(c, w);
   const doneCount = ATT[S.desk].filter(a => a.seat === curSeat()).length;
-  return `<div class="crumb"><button class="btn ghost sm" data-act="go" data-view="queue">Back to queue</button><h1>Result for ${c.id}</h1><span class="tag seat">${SEATS[curSeat()]}</span></div>
+  return `<div class="crumb"><button class="btn ghost sm" data-act="go" data-view="queue">Back to queue</button><h1>Result for ${c.id}</h1><span class="tag seat">${SEATS[curSeat()]}</span><div class="seatsw" style="min-width:280px" aria-label="Open this case in a seat">${seatBtns(S.desk)}</div></div>
 <section class="card"><h2>What you did well</h2>${res.strong.length ? `<ul>${res.strong.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : "<p>Nothing on the key was fully matched this time. The gaps below say exactly where to look.</p>"}</section>
 <section class="card"><h2>Gaps, named exactly (${res.gaps.length})</h2>${res.gaps.length ? res.gaps.map(g => `<div class="gap"><b>${esc(g.field)}</b><dl><dt>Expected</dt><dd>${esc(g.expected)}</dd><dt>You did</dt><dd>${esc(g.did)}</dd><dt>Why it matters</dt><dd>${esc(g.why)}</dd><dt>Read</dt><dd>${g.sec ? `<button class="linkbtn" data-act="hb-open" data-ch="${g.sec.split("-")[0]}" data-sec="${g.sec}" data-from="result">${esc(hbSecTitle(g.sec))}</button>` : ""}</dd></dl></div>`).join("") : "<p>No gaps against the key.</p>"}</section>
 ${conceal ? `<section class="card"><h2>Counts</h2>${kv([["Gaps found", res.found.length], ["Gaps missed", res.missed.length], ["Honest oddities wrongly marked as gaps", res.wrongOdd.length], ["Matching fields marked as gaps", res.falseAlarm.length], ["Gaps found with the wrong record", res.badRec.length]])}</section>` : ""}
@@ -401,12 +402,14 @@ document.addEventListener("change", ev => {
   if (e.id === "set-timer") { CFG.timer = e.checked; saveCfg(); return; }
   if (e.id === "set-market") { CFG.market = e.value; saveCfg(); return; }
   if (!e.dataset || !e.dataset.bind) return; const w = curW(), c = curC(); if (!w || w.done) return;
+  if (e.tagName === "TEXTAREA" || e.type === "text" || e.type === "number") return; /* typed values are saved by the input handler; a re-render here would swallow the click that caused the blur */
   let v = e.type === "checkbox" ? e.checked : e.value, path = e.dataset.bind;
   if (path.startsWith("tasks.") && v === "done") { const D = curD(), t = D.tasks.find(x => x.id === path.split(".")[1]); if (locked(D, t, w).length) { toast("That task is locked until the tasks it needs are Done."); render(); return; } }
   setPath(w, path, v); const a = auditFor(path, v, c, w); if (a) log(a);
   if (path.startsWith("factors.")) { const s = suggestBand(c, w); log("Suggested band is now " + s); }
   render(); scheduleSave();
 });
+document.addEventListener("toggle", ev => { if (ev.target.id === "tasks") S.tasksOpen = ev.target.open; }, true);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); else { const w = curW(); if (w) w.last = Date.now(); } });
 window.addEventListener("pagehide", flush);
 

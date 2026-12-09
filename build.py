@@ -11,6 +11,7 @@ JS = ['core.js', 'cases/names.js', 'cases/desk1_stories.js', 'cases/desk1_cases.
 script = '"use strict";\n' + '\n'.join(read(n) for n in JS)
 out = (read('head.html') + read('body.html') + read('panels.css.html') + read('footer.html')
        + '<script>\n' + script + '\n</script>\n</body>\n</html>\n')
-assert '—' not in out and '–' not in out, 'no em or en dashes allowed'
+DASHES = chr(0x2014) + chr(0x2013)
+assert not any(c in out for c in DASHES), 'no em or en dashes allowed'
 (root / 'index.html').write_text(out, encoding='utf-8', newline='\n')
 print('index.html', len(out), 'characters')

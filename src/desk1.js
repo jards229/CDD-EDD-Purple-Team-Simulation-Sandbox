@@ -105,7 +105,7 @@ function judge1(c, w, D) {
     else { did = decName(DOC_DEC, dec); ok = true; docOk++; if (!(dw.reason || "").trim()) gap("docreason-" + doc.id, doc.type + ": reason", "A typed reason", "Reason left empty", "A decision on a document needs a written reason in the file.", "ch0-reason"); }
     rows.push({ field: doc.type + " decision", expected: exp, did: did || "None", ok });
   });
-  if (docOk === c.docs.length) ST.push(`All ${docOk} document decisions match the key.`); else if (docOk) ST.push(`${docOk} of ${c.docs.length} document decisions match the key.`);
+  if (docOk === c.docs.length) ST.push(`All ${docOk} document decisions match the key.`); else if (docOk * 2 >= c.docs.length) ST.push(`${docOk} of ${c.docs.length} document decisions match the key.`);
   /* field comparison */
   let fOk = 0;
   D1_FIELDS.forEach(f => {
@@ -115,7 +115,7 @@ function judge1(c, w, D) {
       !got ? "The comparison was never recorded. Mismatches are how many cases are solved." : exp === "conflict" ? "A real difference was not called a conflict. A mismatch needs a verifying document request, not a guess." : exp === "format" || exp === "agree" ? "Raising a format difference as a real conflict sends a clean file to hold." : "There was nothing to compare.", exp === "format" ? "ch1-example" : "ch1-check");
     rows.push({ field: "Field: " + f[1], expected: decName(D1_FIELD_OPTS, exp), did: got ? decName(D1_FIELD_OPTS, got) : "Not assessed", ok });
   });
-  if (fOk === 4) ST.push("All four field comparisons match the key."); else if (fOk) ST.push(`${fOk} of 4 field comparisons match the key.`);
+  if (fOk === 4) ST.push("All four field comparisons match the key."); else if (fOk >= 2) ST.push(`${fOk} of 4 field comparisons match the key.`);
   /* figures and occupation fit */
   [["income", "Declared monthly income", T.income], ["expected", "Expected monthly credits", T.expected]].forEach(x => {
     const got = w.fig[x[0]], ok = got !== undefined && got !== "" && Math.abs(Number(got) - x[2]) <= 1;
@@ -186,7 +186,8 @@ function judge1(c, w, D) {
   const rsn = (w.reason || "").trim();
   if (w.dec) {
     if (rsn.length < 20 || GENERIC_RE.test(rsn) || !FACT_RE.test(rsn)) gap("reason", "Decision reason", "A reason that names the fact or record behind the decision", rsn ? `"${rsn}"` : "Empty", "Every decision needs a written reason. \"Looks fine\" is not a reason an auditor can test.", "ch0-reason");
-    else { ST.push("Your decision reason names a fact or record."); if (SINGLE_RE.test(rsn) && !DOCFACT_RE.test(rsn.replace(SINGLE_RE, ""))) gap("single", "Reason rests on one fact", "A reason that cites a document or an identifier, not nationality, amount or occupation alone", `"${rsn}"`, "Never decide on nationality, amount or occupation alone.", "ch1-mistakes"); }
+    else ST.push("Your decision reason names a fact or record.");
+    if (SINGLE_RE.test(rsn) && !DOCFACT_RE.test(rsn.replace(SINGLE_RE, ""))) gap("single", "Reason rests on one fact", "A reason that cites a document or an identifier, not nationality, amount or occupation alone", `"${rsn}"`, "Never decide on nationality, amount or occupation alone.", "ch1-mistakes");
   }
   if ((w.note || "").trim().length < 40) gap("note", "Case note", "What I checked, what I found, what I decided, why", w.note ? `"${w.note.trim()}"` : "Empty", "The note is what the next person reads. Four short parts are enough.", "ch0-reason"); else ST.push("You wrote a case note for the file.");
   /* tasks against evidence */

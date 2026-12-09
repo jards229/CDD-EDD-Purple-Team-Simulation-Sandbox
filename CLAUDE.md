@@ -56,10 +56,15 @@ One self-contained HTML page. All people, companies, banks, IDs, TINs, addresses
 - Source 4 (PSA release on BSP M-2024-026) is tagged Secondary, because it is a release about the memo, not the memo. The brief called it "Primary-adjacent".
 - Glossary glosses are plain-language and marked "Not verified against a source".
 
+## Tests (tests/)
+- `run_all.py` builds, runs `node --check` on every JS file, then: `text` (no dashes, no undefined), `consistency` (1,536 generated cases: paper matches truth model), `ui` (layout at 1280 and 390, tap targets, queue, timer, swap), `handbook`, `draft`, `analyst` (all 32 stories solved with zero gaps, plus negative cases), `conceal` (same for the red seat), `golden` (seeded replay against `golden_desk1.json`; re-record only from a trusted build with `--record`).
+- Task list is a collapsible `<details>` (closed on phones).
+
 ## Storage
 - localStorage keys `kycdesk.v1.*`: `settings`, `draft` (open screen), and per desk `d1.queue`, `d1.work`, `d1.attempts`. Separate keys per desk.
 - Work is saved 300 ms after each edit and on page hide. The open case resumes after reload.
 - If `window.claude.use("db")` exists (Claude artifact), attempts are also written to collection `attempts`. Not required. The db path is not tested.
 
 ## Parked
-- Mobile task list is long on a 390px screen. Candidate: collapsible task list.
+- Desks 2 to 4, Handbook Ch 3, 5, 6, 7, 8 (milestones 2 to 4).
+- The db path for attempts (Claude artifact) is not tested.

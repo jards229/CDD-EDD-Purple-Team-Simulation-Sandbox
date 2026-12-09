@@ -38,7 +38,7 @@ function makeCase1(d) {
   K.amt = (lo, hi) => { let v = Math.round((lo + r2() * (hi - lo)) / 100) * 100; if (v % 50000 === 0) v += 300; return v; };
   K.yr = (dob, n) => { const p = dob.split("-"); return (parseInt(p[0], 10) + n) + "-" + p[1] + "-" + p[2]; };
   K.city2 = pick(r2, (P.foreign ? FCITIES : CITIES).filter(c => c !== P.city));
-  K.lord = pick(r2, PEOPLE.PH.first) + " " + pick(r2, PEOPLE.PH.last.filter(x => x !== P.last));
+  K.lord = pick(r2, PEOPLE.PH.first.filter(x => x !== P.first)) + " " + pick(r2, PEOPLE.PH.last.filter(x => x !== P.last && x !== P.mid));
   K.sp = pick(r2, pool.last.filter(x => x !== P.last));
   K.mid2 = pick(r2, pool.mid.filter(x => x !== P.mid));
   K.altLast = pick(r2, pool.last.filter(x => x !== P.last));

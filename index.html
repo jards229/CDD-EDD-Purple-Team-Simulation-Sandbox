@@ -100,6 +100,7 @@ table.rt tr.late td:first-child{box-shadow:inset 4px 0 0 var(--bad)}
 .strip dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0;font-size:13.5px}
 .strip dt{color:var(--muted)}.strip dd{margin:0;font-weight:600;word-break:break-word}
 .strip h2{font-size:18px;margin-bottom:2px}
+details.card>summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
 .tasks{list-style:none;margin:0;padding:0}
 .tasks li{border-top:1px solid var(--line);padding:8px 0}
 .tasks .tn{font-weight:600;font-size:14px;display:flex;gap:6px;align-items:center}
@@ -129,7 +130,7 @@ body[data-seat="conceal"] .rg label:has(input:checked){background:#fbecea}
 .audit{list-style:none;margin:0;padding:0;font-size:13.5px;max-height:320px;overflow:auto}
 .audit li{padding:4px 0;border-top:1px solid var(--line)}.audit time{font-family:var(--m);color:var(--muted);margin-right:8px}
 .dock{position:sticky;bottom:0;z-index:5;background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--seat);border-radius:8px 8px 0 0;padding:10px 12px;box-shadow:0 -4px 12px rgba(20,30,40,.12)}
-.dock details{margin-top:6px;font-size:13.5px}.dock summary{min-height:32px;cursor:pointer;font-weight:600}
+.dock details{margin-top:6px;font-size:13.5px}.dock summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}
 .dock ul{margin:4px 0 0;padding-left:18px}
 .hits .hit{border:1px solid var(--line);border-radius:8px;margin-bottom:10px;background:var(--surface)}
 .hit .hh{padding:8px 12px;background:var(--soft);border-radius:8px 8px 0 0;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
@@ -242,7 +243,7 @@ DESK_ORDER.forEach(d => { Q[d] = lsGet(d + ".queue", null); WORK[d] = lsGet(d + 
 function pickV(r, level) { if (level == 1) return r() < .5 ? 0 : 1; if (level == 3) return r() < .5 ? 2 : 3; if (level == 2) { const x = r(); return x < .3 ? 0 : x < .6 ? 1 : x < .8 ? 2 : 3; } return Math.floor(r() * 4); }
 function newDesc(desk, force) {
   const D = DESKS[desk], q = Q[desk], n = q.n++, seed = hashSeed(CFG.seed, desk, n), r = rng(seed);
-  const shapes = D.shapes, shape = (force && force.shape) || (n < 4 ? shapes[(n + (seed % 4)) % 4] : pick(r, shapes));
+  const shapes = D.shapes, shape = (force && force.shape) || (n < 4 ? shapes[(n + (CFG.seed % 4)) % 4] : pick(r, shapes));
   const level = (force && force.level) || CFG.level[desk] || 2;
   const d = { id: D.prefix + "-" + (3000 + n), seed: (force && force.seed != null) ? force.seed : seed, shape, v: force && force.v != null ? force.v : pickV(r, level), risky: force && force.risky != null ? force.risky : r() < RISKY_SHARE, level, due: ri(r, -1, 5), age: ri(r, 0, 6), assigned: n < 2 ? "You" : "Unassigned", market: CFG.market };
   return d;
@@ -266,7 +267,7 @@ function flush() { clearTimeout(saveT); const w = curW(); if (w) accrue(w); if (
 function accrue(w) { const n = Date.now(); if (S.view === "case" && !w.done && document.visibilityState === "visible") w.elapsed += Math.min(n - w.last, 5000); w.last = n; }
 function log(txt) { const w = curW(); if (!w) return; const a = w.audit, l = a[a.length - 1]; if (l && l.x === txt) return; a.push({ t: Date.now(), x: txt }); }
 function hasWork(w) { return !!w && (w.audit.length > 1 || Object.keys(w.fig).length > 0 || !!w.reason || !!w.dec || !!w.note); }
-function statusOf(desk, desc, seat) { const w = getW(desk, desc.id, seat, false); if (w && w.done) return "Completed"; if (w && hasWork(w)) return "In progress"; return "Action required"; }
+function statusOf(desk, desc, seat) { const w = getW(desk, desc.id, seat, false); if (w && w.done) return "Completed"; if (w) return "In progress"; return "Action required"; }
 
 /* ----- app state ----- */
 const S = { view: "home", desk: "d1", caseId: null, qtab: "all", hb: { ch: "ch0", sec: null, q: "" }, armKey: false, armNew: false, stopped: false };
@@ -394,11 +395,12 @@ function strip(c, w) {
 const LOCK = `<svg class="lockic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z" fill="currentColor"/></svg>`;
 function locked(D, t, w) { return (t.needs || []).filter(n => w.tasks[n] !== "done"); }
 function taskList(c, w, D) {
-  return `<section class="card" aria-label="Task checklist"><h2>Tasks</h2><p class="small" style="margin:0 0 4px">You mark each task yourself.</p><ul class="tasks">` + D.tasks.map(t => {
+  const nd = D.tasks.filter(t => w.tasks[t.id] === "done").length, open = S.tasksOpen == null ? window.innerWidth >= 1000 : S.tasksOpen;
+  return `<details class="card" id="tasks" aria-label="Task checklist" ${open ? "open" : ""}><summary><h2 style="display:inline">Tasks (${nd} of ${D.tasks.length} done)</h2></summary><p class="small" style="margin:6px 0 4px">You mark each task yourself.</p><ul class="tasks">` + D.tasks.map(t => {
     const lk = locked(D, t, w), st = w.tasks[t.id] || "not";
     return `<li><div class="tn">${lk.length ? LOCK : ""}<span>${esc(t.name)}</span></div>${lk.length ? `<div class="need">Locked until done: ${lk.map(n => esc(D.tasks.find(x => x.id === n).name)).join(", ")}</div>` : ""}
 <label class="sr" for="${bid("tasks." + t.id)}">Status of ${esc(t.name)}</label>${sel("tasks." + t.id, w, TASK_ST.filter(x => !(lk.length && x[0] === "done")), null, false)}</li>`;
-  }).join("") + `</ul></section>`;
+  }).join("") + `</ul></details>`;
 }
 function analystPanes(c, w, D) {
   const tabs = D.tabs, cur = tabs.includes(w.tab) ? w.tab : tabs[0];
@@ -536,7 +538,7 @@ VIEWS.result = function () {
   const c = curC(), w = curW(), D = curD(), conceal = curSeat() === "conceal"; if (!c || !w) return `<div class="card">No result to show.</div>`;
   const res = conceal ? concealJudge(c, w, D) : D.judge(c, w);
   const doneCount = ATT[S.desk].filter(a => a.seat === curSeat()).length;
-  return `<div class="crumb"><button class="btn ghost sm" data-act="go" data-view="queue">Back to queue</button><h1>Result for ${c.id}</h1><span class="tag seat">${SEATS[curSeat()]}</span></div>
+  return `<div class="crumb"><button class="btn ghost sm" data-act="go" data-view="queue">Back to queue</button><h1>Result for ${c.id}</h1><span class="tag seat">${SEATS[curSeat()]}</span><div class="seatsw" style="min-width:280px" aria-label="Open this case in a seat">${seatBtns(S.desk)}</div></div>
 <section class="card"><h2>What you did well</h2>${res.strong.length ? `<ul>${res.strong.map(s => `<li>${esc(s)}</li>`).join("")}</ul>` : "<p>Nothing on the key was fully matched this time. The gaps below say exactly where to look.</p>"}</section>
 <section class="card"><h2>Gaps, named exactly (${res.gaps.length})</h2>${res.gaps.length ? res.gaps.map(g => `<div class="gap"><b>${esc(g.field)}</b><dl><dt>Expected</dt><dd>${esc(g.expected)}</dd><dt>You did</dt><dd>${esc(g.did)}</dd><dt>Why it matters</dt><dd>${esc(g.why)}</dd><dt>Read</dt><dd>${g.sec ? `<button class="linkbtn" data-act="hb-open" data-ch="${g.sec.split("-")[0]}" data-sec="${g.sec}" data-from="result">${esc(hbSecTitle(g.sec))}</button>` : ""}</dd></dl></div>`).join("") : "<p>No gaps against the key.</p>"}</section>
 ${conceal ? `<section class="card"><h2>Counts</h2>${kv([["Gaps found", res.found.length], ["Gaps missed", res.missed.length], ["Honest oddities wrongly marked as gaps", res.wrongOdd.length], ["Matching fields marked as gaps", res.falseAlarm.length], ["Gaps found with the wrong record", res.badRec.length]])}</section>` : ""}
@@ -597,12 +599,14 @@ document.addEventListener("change", ev => {
   if (e.id === "set-timer") { CFG.timer = e.checked; saveCfg(); return; }
   if (e.id === "set-market") { CFG.market = e.value; saveCfg(); return; }
   if (!e.dataset || !e.dataset.bind) return; const w = curW(), c = curC(); if (!w || w.done) return;
+  if (e.tagName === "TEXTAREA" || e.type === "text" || e.type === "number") return; /* typed values are saved by the input handler; a re-render here would swallow the click that caused the blur */
   let v = e.type === "checkbox" ? e.checked : e.value, path = e.dataset.bind;
   if (path.startsWith("tasks.") && v === "done") { const D = curD(), t = D.tasks.find(x => x.id === path.split(".")[1]); if (locked(D, t, w).length) { toast("That task is locked until the tasks it needs are Done."); render(); return; } }
   setPath(w, path, v); const a = auditFor(path, v, c, w); if (a) log(a);
   if (path.startsWith("factors.")) { const s = suggestBand(c, w); log("Suggested band is now " + s); }
   render(); scheduleSave();
 });
+document.addEventListener("toggle", ev => { if (ev.target.id === "tasks") S.tasksOpen = ev.target.open; }, true);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); else { const w = curW(); if (w) w.last = Date.now(); } });
 window.addEventListener("pagehide", flush);
 
@@ -939,7 +943,7 @@ function makeCase1(d) {
   K.amt = (lo, hi) => { let v = Math.round((lo + r2() * (hi - lo)) / 100) * 100; if (v % 50000 === 0) v += 300; return v; };
   K.yr = (dob, n) => { const p = dob.split("-"); return (parseInt(p[0], 10) + n) + "-" + p[1] + "-" + p[2]; };
   K.city2 = pick(r2, (P.foreign ? FCITIES : CITIES).filter(c => c !== P.city));
-  K.lord = pick(r2, PEOPLE.PH.first) + " " + pick(r2, PEOPLE.PH.last.filter(x => x !== P.last));
+  K.lord = pick(r2, PEOPLE.PH.first.filter(x => x !== P.first)) + " " + pick(r2, PEOPLE.PH.last.filter(x => x !== P.last && x !== P.mid));
   K.sp = pick(r2, pool.last.filter(x => x !== P.last));
   K.mid2 = pick(r2, pool.mid.filter(x => x !== P.mid));
   K.altLast = pick(r2, pool.last.filter(x => x !== P.last));
@@ -1144,7 +1148,7 @@ function judge1(c, w, D) {
     else { did = decName(DOC_DEC, dec); ok = true; docOk++; if (!(dw.reason || "").trim()) gap("docreason-" + doc.id, doc.type + ": reason", "A typed reason", "Reason left empty", "A decision on a document needs a written reason in the file.", "ch0-reason"); }
     rows.push({ field: doc.type + " decision", expected: exp, did: did || "None", ok });
   });
-  if (docOk === c.docs.length) ST.push(`All ${docOk} document decisions match the key.`); else if (docOk) ST.push(`${docOk} of ${c.docs.length} document decisions match the key.`);
+  if (docOk === c.docs.length) ST.push(`All ${docOk} document decisions match the key.`); else if (docOk * 2 >= c.docs.length) ST.push(`${docOk} of ${c.docs.length} document decisions match the key.`);
   /* field comparison */
   let fOk = 0;
   D1_FIELDS.forEach(f => {
@@ -1154,7 +1158,7 @@ function judge1(c, w, D) {
       !got ? "The comparison was never recorded. Mismatches are how many cases are solved." : exp === "conflict" ? "A real difference was not called a conflict. A mismatch needs a verifying document request, not a guess." : exp === "format" || exp === "agree" ? "Raising a format difference as a real conflict sends a clean file to hold." : "There was nothing to compare.", exp === "format" ? "ch1-example" : "ch1-check");
     rows.push({ field: "Field: " + f[1], expected: decName(D1_FIELD_OPTS, exp), did: got ? decName(D1_FIELD_OPTS, got) : "Not assessed", ok });
   });
-  if (fOk === 4) ST.push("All four field comparisons match the key."); else if (fOk) ST.push(`${fOk} of 4 field comparisons match the key.`);
+  if (fOk === 4) ST.push("All four field comparisons match the key."); else if (fOk >= 2) ST.push(`${fOk} of 4 field comparisons match the key.`);
   /* figures and occupation fit */
   [["income", "Declared monthly income", T.income], ["expected", "Expected monthly credits", T.expected]].forEach(x => {
     const got = w.fig[x[0]], ok = got !== undefined && got !== "" && Math.abs(Number(got) - x[2]) <= 1;
@@ -1225,7 +1229,8 @@ function judge1(c, w, D) {
   const rsn = (w.reason || "").trim();
   if (w.dec) {
     if (rsn.length < 20 || GENERIC_RE.test(rsn) || !FACT_RE.test(rsn)) gap("reason", "Decision reason", "A reason that names the fact or record behind the decision", rsn ? `"${rsn}"` : "Empty", "Every decision needs a written reason. \"Looks fine\" is not a reason an auditor can test.", "ch0-reason");
-    else { ST.push("Your decision reason names a fact or record."); if (SINGLE_RE.test(rsn) && !DOCFACT_RE.test(rsn.replace(SINGLE_RE, ""))) gap("single", "Reason rests on one fact", "A reason that cites a document or an identifier, not nationality, amount or occupation alone", `"${rsn}"`, "Never decide on nationality, amount or occupation alone.", "ch1-mistakes"); }
+    else ST.push("Your decision reason names a fact or record.");
+    if (SINGLE_RE.test(rsn) && !DOCFACT_RE.test(rsn.replace(SINGLE_RE, ""))) gap("single", "Reason rests on one fact", "A reason that cites a document or an identifier, not nationality, amount or occupation alone", `"${rsn}"`, "Never decide on nationality, amount or occupation alone.", "ch1-mistakes");
   }
   if ((w.note || "").trim().length < 40) gap("note", "Case note", "What I checked, what I found, what I decided, why", w.note ? `"${w.note.trim()}"` : "Empty", "The note is what the next person reads. Four short parts are enough.", "ch0-reason"); else ST.push("You wrote a case note for the file.");
   /* tasks against evidence */

@@ -12,6 +12,7 @@ def new_page(browser, width=1280, height=900, seed=11, market=None):
     ctx = browser.new_context(viewport={'width': width, 'height': height})
     pg = ctx.new_page()
     pg.errs = []
+    pg.set_default_timeout(5000)
     pg.on('pageerror', lambda e: pg.errs.append(str(e)))
     pg.on('console', lambda m: pg.errs.append(m.text) if m.type == 'error' else None)
     pg.route('http*://**', lambda r: r.abort())
