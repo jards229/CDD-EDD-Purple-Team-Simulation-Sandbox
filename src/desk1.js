@@ -1,14 +1,7 @@
 /* ===== desk1.js: Desk 1 (Individual onboarding, CDD). Tasks, findings panel, judge, answer key. Separate state keys: kycdesk.v1.d1.* ===== */
 const D1_FIELDS = [["name", "Name (form, IDs and letters)"], ["dob", "Date of birth (form and IDs)"], ["addr", "Address (form, IDs, proof of address and whose name is on it)"], ["emp", "Employer (form against the employer letter)"]];
-const D1_FIELD_OPTS = [["agree", "Agree"], ["format", "Format difference only"], ["conflict", "Real conflict or not supported"], ["na", "No document to compare"]];
+const D1_FIELD_OPTS = D_FIELD_OPTS;
 const D1_OCC_OPTS = [["fit", "Fits"], ["nofit_expl", "Does not fit, a document explains it"], ["nofit", "Does not fit, no document explains it"], ["unclear", "Cannot tell yet"]];
-const IDENT_RE = { dob: /birth|dob|born|\bage\b/i, nat: /national|citizen|filipino|valder|karnes|orsol/i, place: /place|city|town|address|resid|province|lives|location|barangay/i, role: /role|occupation|job|position|employer|works?\b|profession/i };
-const IDENT_NAME = { dob: "date of birth", nat: "nationality", place: "place", role: "role" };
-const FACT_RE = /id\b|licen[cs]e|passport|document|birth|dob|name|address|bill|letter|payslip|income|expir|screen|hit|match|identifier|lease|record|certificate|nationalit|occupation|employer|salary|credits|activity|registry|date|proof|evidence/i;
-const DOCFACT_RE = /document|licen[cs]e|passport|birth|dob|expir|bill|letter|payslip|identifier|lease|record|registry|certificate|screen|hit|list entry|income|proof|evidence|credits|activity|form|date|address/i;
-const SINGLE_RE = /nationalit|foreign|filipino|amount|large|big sum|occupation|job|student|unemployed/i;
-const GENERIC_RE = /^\W*(looks?\s+fine|seems?\s+(ok|fine)|ok(ay)?|fine|all\s+good|no\s+issues?|good|approved?|trust|nothing\s+wrong)\W*$/i;
-const MITIG_RE = /document|letter|record|payslip|statement|registry|id\b|passport|licen[cs]e|certificate|lease|bill|evidence|proof/i;
 
 DESKS.d1 = {
   id: "d1", prefix: "D1", name: DESK_META.d1.name, shapes: ["clean", "mismatch", "occupation", "hit"], hbMain: "ch1", hbConceal: "ch7", hbConcealRead: [{ sec: "ch7-intro" }],
@@ -36,7 +29,7 @@ DESKS.d1 = {
     { id: "p_prod", g: "product", label: "Product requested" }, { id: "ch_chan", g: "channel", label: "Delivery channel" }
   ],
   figLabels: { income: "declared monthly income", expected: "expected monthly credits", occFit: "occupation fit", f_name: "name comparison", f_dob: "date of birth comparison", f_addr: "address comparison", f_emp: "employer comparison" },
-  makeCase: makeCase1,
+  makeCase: makeCase1, extraPanel: escPanel,
   findings(c, w) {
     return `<label for="${bid("fig.income")}">Declared monthly income (PHP)</label>${num("fig.income", w)}
 <label for="${bid("fig.expected")}">Expected monthly credits (PHP)</label>${num("fig.expected", w)}
@@ -56,6 +49,7 @@ DESKS.d1 = {
     if (!allRated(c, w)) t.push("Risk factors not all picked");
     if (!w.dec) t.push("Decision not chosen"); if (!(w.reason || "").trim()) t.push("Reason not typed");
     if (w.dec === "hold" && !D.requests.some(r => w.req[r.id])) t.push("No documents named for the hold");
+    escTodo(w, t);
     if (!(w.note || "").trim()) t.push("Case note empty");
     return t;
   },
@@ -77,14 +71,6 @@ DESKS.d1 = {
   key(c) { return key1(c); }
 };
 
-function identNamed(text) { return Object.keys(IDENT_RE).filter(k => IDENT_RE[k].test(text || "")); }
-function hitWhy(c, h, th) {
-  const lab = th.diff.map(k => IDENT_NAME[k]);
-  if (th.disp === "false") return `It differs from the customer on ${lab.join(", ")}. List entry: date of birth ${h.dob}, nationality ${h.nat}, place ${h.place}, role ${h.role}. Customer: ${fmtD(c.ident.dob)}, ${c.ident.nat}, ${c.ident.place}, ${c.ident.role}.`;
-  if (th.disp === "possible") return `The entry does not give enough to separate the customer from it (date of birth ${h.dob}, role ${h.role}). Nothing clears it and nothing confirms it. Record a possible match and get more detail.`;
-  return `Date of birth, nationality and place match the list entry (${h.dob}, ${h.nat}, ${h.place}). Matching identifiers confirm it; a role difference alone does not clear it.`;
-}
-const HITDEC_EXPECT = { false: "False match", possible: "Possible match (needs more info)", true: "True match (escalate)" };
 function facWhy(c, id, allowed) {
   if (id === "ch_chan") return `Channel on this case: ${c.cust.channel}. ` + (allowed[0] === "M" ? "A fully digital channel with no video check is a step up in channel risk." : "Face to face and assisted channels are Low here.");
   if (id === "g_nat" || id === "g_res") return COUNTRY_RULE;
@@ -93,111 +79,35 @@ function facWhy(c, id, allowed) {
   return "Nothing in the file raises this factor.";
 }
 function judge1(c, w, D) {
-  const T = c.truth, G = [], ST = [], rows = [], N = [], secs = [];
-  const gap = (tag, field, expected, did, why, sec) => { G.push({ tag, field, expected, did, why, sec }); if (sec && !secs.includes(sec)) secs.push(sec); };
-  /* documents */
-  let docOk = 0;
-  c.docs.forEach(doc => {
-    const dw = w.docs[doc.id] || {}, dec = dw.dec || "", okSet = T.docDec[doc.id], exp = okSet.map(x => decName(DOC_DEC, x)).join(" or ");
-    let did, ok = false;
-    if (!dec) { did = dw.opened ? "Opened, no decision" : "Not opened, no decision"; gap("doc-" + doc.id, doc.type + ": decision", exp, did, T.docWhy[doc.id] + " Every document needs a decision.", "ch1-check"); }
-    else if (!okSet.includes(dec)) { did = decName(DOC_DEC, dec); gap("doc-" + doc.id, doc.type + ": decision", exp, did, T.docWhy[doc.id], "ch1-check"); }
-    else { did = decName(DOC_DEC, dec); ok = true; docOk++; if (!(dw.reason || "").trim()) gap("docreason-" + doc.id, doc.type + ": reason", "A typed reason", "Reason left empty", "A decision on a document needs a written reason in the file.", "ch0-reason"); }
-    rows.push({ field: doc.type + " decision", expected: exp, did: did || "None", ok });
-  });
-  if (docOk === c.docs.length) ST.push(`All ${docOk} document decisions match the key.`); else if (docOk * 2 >= c.docs.length) ST.push(`${docOk} of ${c.docs.length} document decisions match the key.`);
-  /* field comparison */
-  let fOk = 0;
-  D1_FIELDS.forEach(f => {
-    const k = f[0], exp = T.f[k], got = w.fig["f_" + k] || "", ok = exp === "na" ? (got === "" || got === "na" || got === "agree") : got === exp;
-    const expTxt = decName(D1_FIELD_OPTS, exp) + ". " + T.fw[k];
-    if (ok) fOk++; else gap("fields-" + k, f[1], expTxt, got ? decName(D1_FIELD_OPTS, got) : "Not assessed",
-      !got ? "The comparison was never recorded. Mismatches are how many cases are solved." : exp === "conflict" ? "A real difference was not called a conflict. A mismatch needs a verifying document request, not a guess." : exp === "format" || exp === "agree" ? "Raising a format difference as a real conflict sends a clean file to hold." : "There was nothing to compare.", exp === "format" ? "ch1-example" : "ch1-check");
-    rows.push({ field: "Field: " + f[1], expected: decName(D1_FIELD_OPTS, exp), did: got ? decName(D1_FIELD_OPTS, got) : "Not assessed", ok });
-  });
-  if (fOk === 4) ST.push("All four field comparisons match the key."); else if (fOk >= 2) ST.push(`${fOk} of 4 field comparisons match the key.`);
-  /* figures and occupation fit */
-  [["income", "Declared monthly income", T.income], ["expected", "Expected monthly credits", T.expected]].forEach(x => {
-    const got = w.fig[x[0]], ok = got !== undefined && got !== "" && Math.abs(Number(got) - x[2]) <= 1;
-    const did = got === undefined || got === "" ? "Not recorded" : money(got);
-    if (!ok) gap("fig-" + x[0], x[1], money(x[2]) + " (as written on the form)", did, "Record expected activity exactly as the customer declared it. Later review compares the account against this figure.", "ch1-cdd");
-    rows.push({ field: x[1], expected: money(x[2]), did, ok });
-  });
+  const T = c.truth, J = jNew();
+  jDocs(J, c, w, T, "ch1-check");
+  jFields(J, w, T, D1_FIELDS, D1_FIELD_OPTS, { format: "ch1-example", check: "ch1-check" });
+  jFigs(J, w, [["income", "Declared monthly income", T.income], ["expected", "Expected monthly credits", T.expected]], "Record expected activity exactly as the customer declared it. Later review compares the account against this figure.", "ch1-cdd");
   { const exp = T.occFit, got = w.fig.occFit || "", ok = exp === got;
-    if (!ok) gap("occ", "Occupation against expected activity", decName(D1_OCC_OPTS, exp), got ? decName(D1_OCC_OPTS, got) : "Not assessed", exp === "fit" ? "Income and expected credits are close. Calling a fitting file odd adds work with no reason." : exp === "nofit_expl" ? "The activity is far above the pay, and a document in the file explains it. Name that document." : "The expected credits are far above the declared income and no independent document explains the gap. Never decide on occupation alone, but do not skip the question.", "ch1-cdd");
-    else ST.push("Occupation fit judged correctly: " + decName(D1_OCC_OPTS, exp) + ".");
-    rows.push({ field: "Occupation fit", expected: decName(D1_OCC_OPTS, exp), did: got ? decName(D1_OCC_OPTS, got) : "Not assessed", ok }); }
-  /* screening */
-  let hOk = 0;
-  if (!w.screen.run) { gap("screen", "Screening", "Run screening on the customer name", "Never run", "Without screening nothing is cleared or escalated. A file cannot be approved unscreened.", "ch4-screening"); rows.push({ field: "Screening run", expected: "Run", did: "Never run", ok: false }); }
-  else if (!c.hits.length) { ST.push("Screening run. No hits were returned, nothing to dispose."); rows.push({ field: "Screening run", expected: "Run", did: "Run", ok: true }); }
-  c.hits.forEach(h => {
-    const hw = w.hits[h.id] || {}, th = T.hits[h.id], dec = hw.dec || "", reason = hw.reason || "", ok = dec === th.disp;
-    if (w.screen.run) {
-      if (!dec) gap("hit-" + h.id, "Hit: " + h.matched + " (" + h.list + ")", HITDEC_EXPECT[th.disp], "No disposition", hitWhy(c, h, th), "ch4-compare");
-      else if (!ok) gap("hit-" + h.id, "Hit: " + h.matched + " (" + h.list + ")", HITDEC_EXPECT[th.disp], decName(HIT_DEC, dec), hitWhy(c, h, th), "ch4-compare");
-      else {
-        const named = identNamed(reason);
-        if (!named.length) gap("hitreason-" + h.id, "Hit reason: " + h.matched, "A reason that names the identifiers compared (date of birth, nationality, place, role)", reason.trim() ? `"${reason.trim()}"` : "Reason left empty", "A hit is cleared only by comparing named identifiers. A reason without them cannot be checked later.", "ch4-compare");
-        else if (th.disp === "false" && !th.diff.some(k => named.includes(k))) gap("hitreason-" + h.id, "Hit reason: " + h.matched, "Name an identifier that separates the customer from the entry: " + th.diff.map(k => IDENT_NAME[k]).join(", "), "You named: " + named.map(k => IDENT_NAME[k]).join(", "), "The identifiers you named do not separate the customer from the entry. Clearing on a matching identifier proves nothing.", "ch4-compare");
-        else { hOk++; ST.push(`Hit "${h.matched}" disposed correctly, with identifiers named (${named.map(k => IDENT_NAME[k]).join(", ")}).`); }
-      }
-      rows.push({ field: "Hit: " + h.matched, expected: HITDEC_EXPECT[th.disp], did: dec ? decName(HIT_DEC, dec) : "No disposition", ok });
-    }
-  });
-  /* risk factors and band */
-  const ownBand = bandOf(c, w);
-  if (!T.noRate) {
-    let fk = 0, nf = 0;
-    DESKS.d1.factors.forEach(f => {
-      if (f.na) return; nf++; const got = w.factors[f.id], al = T.fac[f.id], ok = !!got && al.includes(got);
-      if (ok) fk++; else gap("factor-" + f.id, "Risk factor: " + f.label, al.map(x => LVL[x]).join(" or "), got ? LVL[got] : "Not picked", facWhy(c, f.id, al), "ch2-rating");
-      rows.push({ field: "Risk factor: " + f.label, expected: al.map(x => LVL[x]).join(" or "), did: got ? LVL[got] : "Not picked", ok });
-    });
-    if (fk === nf) ST.push("All risk factors match the key."); else if (fk >= nf - 2 && fk) ST.push(`${fk} of ${nf} risk factors match the key.`);
-    const bok = !!ownBand && T.band.includes(ownBand);
-    if (!bok) gap("band", "Final band", T.band.join(" or "), ownBand || "No band", "The highest single factor sets the band unless a documented reason says otherwise.", "ch2-rating");
-    rows.push({ field: "Final band", expected: T.band.join(" or "), did: ownBand || "No band", ok: bok });
-  }
-  if (w.ov.band) {
-    const rs = (w.ov.reason || "").trim(), words = rs.split(/\s+/).filter(Boolean).length, sug = suggestBand(c, w), lower = BANDS.indexOf(w.ov.band) < BANDS.indexOf(sug);
-    if (rs.length < 25 || words < 5 || GENERIC_RE.test(rs)) gap("override", "Band override reason", "A typed reason that names the record or fact behind a different band", rs ? `"${rs}"` : "Empty", "An override with no rationale is a standard audit finding.", "ch2-override");
-    else if (lower && !MITIG_RE.test(rs)) gap("override", "Band override reason", "A reason that names the record that lowers the band", `"${rs}"`, "Lowering a band needs a named mitigating record. Lowering it to avoid work shows in the audit trail.", "ch2-override");
-    else ST.push("Your band override carried a typed reason that names a fact.");
-  }
+    if (!ok) J.gap("occ", "Occupation against expected activity", decName(D1_OCC_OPTS, exp), got ? decName(D1_OCC_OPTS, got) : "Not assessed", exp === "fit" ? "Income and expected credits are close. Calling a fitting file odd adds work with no reason." : exp === "nofit_expl" ? "The activity is far above the pay, and a document in the file explains it. Name that document." : "The expected credits are far above the declared income and no independent document explains the gap. Never decide on occupation alone, but do not skip the question.", "ch1-cdd");
+    else J.ST.push("Occupation fit judged correctly: " + decName(D1_OCC_OPTS, exp) + ".");
+    J.rows.push({ field: "Occupation fit", expected: decName(D1_OCC_OPTS, exp), did: got ? decName(D1_OCC_OPTS, got) : "Not assessed", ok }); }
+  jHits(J, c, w, T);
+  jFactors(J, c, w, T, D, facWhy);
+  jOverride(J, c, w);
   /* decision */
   const sel1 = w.dec, dl = id => (D.decisions.find(x => x.id === id) || {}).label, expD = T.dec.map(dl).join(" or ");
   const DWHY = { clear: "The file is clear, or a document in it explains the oddity. Holding or escalating it adds no protection.", verify: "An unresolved mismatch or gap needs a verifying document request, not a guess. Approving it, or declining it without evidence, is wrong.", decline: "The file shows signs of alteration, or a true list match. Compliance acts on it. Analysts escalate and do not tell the customer why.", edd: "A true PEP match changes how hard you look, not what you conclude. It needs enhanced due diligence and senior approval." };
-  if (!sel1) gap("dec", "Decision", expD, "No decision", DWHY[T.outcome], "ch2-levels");
-  else if (T.dec.includes(sel1)) ST.push(`Decision matches the key: ${dl(sel1)}.`);
-  else if (T.alt.includes(sel1)) ST.push(`Decision "${dl(sel1)}" is acceptable. The file already shows signs of alteration, so "${expD}" was the stronger step.`);
+  if (!sel1) J.gap("dec", "Decision", expD, "No decision", DWHY[T.outcome], "ch2-levels");
+  else if (T.dec.includes(sel1)) J.ST.push(`Decision matches the key: ${dl(sel1)}.`);
+  else if (T.alt.includes(sel1)) J.ST.push(`Decision "${dl(sel1)}" is acceptable. The file already shows signs of alteration, so "${expD}" was the stronger step.`);
   else if (sel1 === "approve_rdd" && !T.rddOk && T.dec.includes("approve_add")) {
     const nl = Object.keys(T.fac).filter(k => !(T.fac[k].length === 1 && T.fac[k][0] === "L")).map(k => (D.factors.find(f => f.id === k) || {}).label);
-    gap("rdd", "Reduced due diligence rule", "Average due diligence. Reduced is allowed only if every factor is Low and screening is clean.", "Approve at reduced due diligence", `Factor not Low: ${nl.join(", ")}. Use average due diligence.`, "ch2-levels");
-  } else gap("dec", "Decision", expD, dl(sel1), DWHY[T.outcome], "ch2-levels");
-  if (sel1 === "approve_rdd" && T.rddOk === false && !G.some(g => g.tag === "rdd") && !T.dec.includes("approve_rdd") && T.outcome !== "clear") { /* already named as a decision gap */ }
-  /* requests */
-  if (sel1 === "hold" && T.req.length) {
-    const names = ids => ids.map(i => (D.requests.find(r => r.id === i) || {}).label).join(" or ");
-    T.req.forEach((grp, i) => { if (grp.some(x => w.req[x])) ST.push(`You named a document that settles it: ${grp.filter(x => w.req[x]).map(x => (D.requests.find(r => r.id === x) || {}).label).join("; ")}.`); else gap("req-" + i, "Documents requested", names(grp), D.requests.filter(r => w.req[r.id]).map(r => r.label).join("; ") || "No document named", "A hold must name the verifying document that would settle the difference.", "ch1-check"); });
-    if (w.req.r_selfletter) gap("req-self", "Customer's own note requested", "A document from an independent source", "You ticked the customer's own note", "Desk rule 3: the customer's own note does not settle a difference between documents.", "ch1-check");
-  }
-  /* reason, single fact, note */
-  const rsn = (w.reason || "").trim();
-  if (w.dec) {
-    if (rsn.length < 20 || GENERIC_RE.test(rsn) || !FACT_RE.test(rsn)) gap("reason", "Decision reason", "A reason that names the fact or record behind the decision", rsn ? `"${rsn}"` : "Empty", "Every decision needs a written reason. \"Looks fine\" is not a reason an auditor can test.", "ch0-reason");
-    else ST.push("Your decision reason names a fact or record.");
-    if (SINGLE_RE.test(rsn) && !DOCFACT_RE.test(rsn.replace(SINGLE_RE, ""))) gap("single", "Reason rests on one fact", "A reason that cites a document or an identifier, not nationality, amount or occupation alone", `"${rsn}"`, "Never decide on nationality, amount or occupation alone.", "ch1-mistakes");
-  }
-  if ((w.note || "").trim().length < 40) gap("note", "Case note", "What I checked, what I found, what I decided, why", w.note ? `"${w.note.trim()}"` : "Empty", "The note is what the next person reads. Four short parts are enough.", "ch0-reason"); else ST.push("You wrote a case note for the file.");
-  /* tasks against evidence */
-  const tasks = D.tasks.map(t => { const ev = D.evidence(t.id, c, w), m = w.tasks[t.id] || "not", flag = m === "done" && !ev; if (flag) gap("task-" + t.id, "Task: " + t.name, "Done only after the work is recorded", "Marked Done with no work recorded", "A task marked Done without evidence in the file is treated as not done.", "ch0-flow"); return { name: t.name, marked: stName(m), note: ev ? "Work recorded for this task." : "No work recorded for this task.", flag }; });
-  /* audit trail findings */
-  c.docs.forEach(d => { if (!(w.docs[d.id] && w.docs[d.id].opened)) N.push(`You never opened the ${d.type}${d.id === "id2" ? " (the second ID)" : ""}${T.docDec[d.id][0] !== "acc" || d.id === "sup" || d.id === "id2" ? ". It holds a record that bears on the decision" : ""}.`); });
-  if (!w.screen.run) N.push("You never ran screening.");
-  if (w.ov.band) N.push("You overrode the suggested band. The audit trail records it with the time.");
-  const secList = secs.length ? secs : ["ch1-check", "ch2-rating", "ch4-compare"];
-  return { strong: ST, gaps: G, rows, tasks, auditNotes: N, truthText: T.text, read: secList.map(s => ({ sec: s })) };
+    J.gap("rdd", "Reduced due diligence rule", "Average due diligence. Reduced is allowed only if every factor is Low and screening is clean.", "Approve at reduced due diligence", `Factor not Low: ${nl.join(", ")}. Use average due diligence.`, "ch2-levels");
+  } else J.gap("dec", "Decision", expD, dl(sel1), DWHY[T.outcome], "ch2-levels");
+  jReqs(J, w, T, D, sel1 === "hold", "ch1-check");
+  jEsc(J, c, w, T);
+  jReasonNote(J, w, "ch1-mistakes");
+  const tasks = jTasks(J, c, w, D);
+  c.docs.forEach(d => { if (!(w.docs[d.id] && w.docs[d.id].opened)) J.N.push(`You never opened the ${d.type}${d.id === "id2" ? " (the second ID)" : ""}${T.docDec[d.id][0] !== "acc" || d.id === "sup" || d.id === "id2" ? ". It holds a record that bears on the decision" : ""}.`); });
+  if (!w.screen.run) J.N.push("You never ran screening.");
+  if (w.ov.band) J.N.push("You overrode the suggested band. The audit trail records it with the time.");
+  return jDone(J, T, { tasks, read: (J.secs.length ? J.secs : ["ch1-check", "ch2-rating", "ch4-compare"]).map(s => ({ sec: s })) });
 }
 function key1(c) {
   const T = c.truth, D = DESKS.d1, dl = id => (D.decisions.find(x => x.id === id) || {}).label;

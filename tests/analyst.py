@@ -106,7 +106,7 @@ with sync_playwright() as p:
     for tab in ('profile', 'documents', 'screening', 'risk', 'notes'):
         pg.click('#tab-' + tab)
         t = text(pg)
-        assert c['truth']['text'][:50] not in t and 'Answer key' not in t and 'altered' not in t.lower().replace('signs of alteration', '') or tab == 'documents'
+        assert c['truth']['text'][:50] not in t and 'Answer key' not in t and 'altered' not in t.lower().replace('signs of alteration', '').replace('a document looks altered', '') or tab == 'documents'
     for d in c['docs']: pg.click('#tab-documents'); pg.click('[data-act="open-doc"][data-id="%s"]' % d['id'])
     t = text(pg); assert c['truth']['text'][:60] not in t and 'Answer key' not in t and c['truth']['docWhy']['id1'][:40] not in t
     quick(pg, c, 'decline')

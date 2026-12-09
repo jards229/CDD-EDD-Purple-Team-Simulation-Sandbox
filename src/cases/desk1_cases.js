@@ -105,6 +105,7 @@ function makeCase1(d) {
   T.rddOk = outcome === "clear" && allLow;
   T.dec = outcome === "clear" ? (T.rddOk ? ["approve_rdd", "approve_add"] : ["approve_add"]) : outcome === "verify" ? ["hold"] : outcome === "edd" ? ["edd"] : ["decline"];
   T.alt = outcome === "decline" && d.shape === "mismatch" ? ["hold"] : [];
+  T.esc = outcome === "edd" || outcome === "decline";
   T.req = X.req || [];
   T.income = inc; T.expected = exp; T.text = X.text; T.fundsDoc = X.funds;
   T.mustOpen = docs.map(x => x.id);
@@ -131,7 +132,7 @@ function makeCase1(d) {
   return {
     id: d.id, desk: "d1", shape: d.shape, v: d.v, risky: d.risky, level: d.level, today, queue: { due: d.due, age: d.age },
     cust: { name: nf.full, caseType: "New individual (CDD)", type: "Individual", custId: "C-" + String(ri(r, 100000, 999999)), onboard: today, purpose: X.purpose, product: prod[0], channel: chan[0], prior: "None (new customer)", priorCases: 0, reports: 0 },
-    form, rules: ["The ID must be unexpired on the case date.", "Proof of address must be in the customer's own name and dated within the last 3 months.", "If two documents disagree, ask for a document from an independent source. The customer's own note does not settle it.", "Reduced due diligence is allowed only if every risk factor is Low and screening is clean.", COUNTRY_RULE, "Analysts do not freeze or report. They escalate to compliance. Never tell the customer that suspicion is the reason."],
+    form, rules: ["The ID must be unexpired on the case date.", "Proof of address must be in the customer's own name and dated within the last 3 months.", "If two documents disagree, ask for a document from an independent source. The customer's own note does not settle it.", "Reduced due diligence is allowed only if every risk factor is Low and screening is clean.", COUNTRY_RULE, "Analysts do not freeze or report. They escalate to compliance. Never tell the customer that suspicion is the reason.", ESC_RULE],
     docs, hits, ident: { dob: P.dob, nat: P.natName, place: P.city, role: X.occ }, formVals: { income: inc, expected: exp }, truth: T, pic
   };
 }

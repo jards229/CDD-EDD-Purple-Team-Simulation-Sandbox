@@ -9,7 +9,7 @@ with sync_playwright() as p:
         # home: four desk cards, each with plain description, practise line, seat switch, levels, handbook button; desks 2 to 4 are marked not built, never locked
         assert pg.locator('.dcard').count() == 4 and t.count('What you practise') == 4 and pg.locator('.seatsw').count() == 4 and pg.locator('select[data-lvl]').count() == 4
         assert 'Individual onboarding (CDD)' in t and 'Business onboarding (KYB and ownership)' in t and 'EDD file' in t and 'Periodic and trigger review' in t
-        assert t.count('Open Handbook chapter') == 4 and t.count('Not built yet') >= 3 and 'unlock' not in t.lower() and 'Locked' not in t
+        assert t.count('Open Handbook chapter') == 4 and t.count('Not built yet') == 2 and 'unlock' not in t.lower() and 'Locked' not in t
         assert [pg.locator('select[data-lvl="d1"] option').nth(i).inner_text() for i in range(4)] == ['1 Easy', '2 Normal', '3 Hard', '4 Mixed']
         assert noscroll(pg) and 'undefined' not in t
         # queue
@@ -75,6 +75,6 @@ with sync_playwright() as p:
     pg.click('[data-act="open-case"] >> nth=-1'); pg.click('[data-act="swap-case"]'); pg.wait_for_selector('.cw'); assert pg.locator('text=Press again to swap').count() == 0
     pg.context.close()
     # unbuilt desks: no queue, but the Handbook chapter button still works
-    pg = new_page(b); assert pg.locator('[data-view="queue"][data-desk="d2"]').is_disabled(); pg.click('.dcard:has-text("Desk 2") [data-act="hb-open"]'); assert 'Ch 3' in pg.inner_text('.hb'); pg.context.close()
+    pg = new_page(b); assert pg.locator('[data-view="queue"][data-desk="d3"]').is_disabled() and pg.locator('[data-view="queue"][data-desk="d2"]').is_enabled(); pg.click('.dcard:has-text("Desk 3") [data-act="hb-open"]'); assert 'Ch 5' in pg.inner_text('.hb'); pg.context.close()
     b.close()
 print('ui ok')

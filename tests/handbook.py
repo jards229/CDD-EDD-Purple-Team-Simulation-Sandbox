@@ -13,7 +13,7 @@ with sync_playwright() as p:
             pg.click('[data-act="go"][data-view="home"]'); pg.click('.dcard:has-text("Desk %s") [data-act="hb-open"]' % desk[1])
             assert pg.inner_text('.hb h2').startswith(ch), (desk, pg.inner_text('.hb h2'))
         # built chapters open with sections, one worked example, a mistakes list and a terms box
-        for ch in ('ch0', 'ch1', 'ch2', 'ch4'):
+        for ch in ('ch0', 'ch1', 'ch2', 'ch3', 'ch4'):
             pg.evaluate("c=>{KYC.S.hb.ch=c;KYC.go('handbook')}", ch)
             assert pg.locator('.hb .ex').count() == 1 and pg.locator('.hb .mis').count() == 1 and pg.locator('.hb .terms').count() == 1, ch
             assert pg.locator('.hb .src').count() >= (0 if ch == 'ch0' else 1)

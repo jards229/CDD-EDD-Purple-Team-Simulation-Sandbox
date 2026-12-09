@@ -37,3 +37,11 @@ function nameForms(P) {
   const ma = P.first === "Maria" ? "Ma." : P.first;
   return { id: (P.last + ", " + P.first + " " + P.mid).toUpperCase(), form: P.first + " " + P.mid[0] + ". " + P.last, poa: ma + " " + P.mid + " " + P.last, full: P.first + " " + P.mid + " " + P.last };
 }
+
+/* ----- business names for Desk 2 (invented) ----- */
+const CO_WORDS = ["Sinag", "Tala", "Hiraya", "Daloy", "Silangan", "Bituin", "Habagat", "Alon", "Luntian", "Kalikasan"];
+const CO_TRADES = [["Trading", "Wholesale of household goods", "Sales to shops and households"], ["Logistics", "Local trucking and delivery", "Delivery fees paid by business clients"], ["Foods", "Packed food production for local stores", "Sales to stores and canteens"], ["Hardware", "Retail and wholesale hardware", "Sales to builders and households"], ["Printing", "Commercial printing and packaging", "Print jobs for local firms"], ["Marine Supplies", "Fishing and boat supplies", "Sales to fishing cooperatives"]];
+const HOLD_WORDS = ["Pinagsama", "Lakas", "Bayanihan", "Pagsulong", "Tibay", "Ugnay"];
+const FHOLD_WORDS = ["Corvell", "Dunmere", "Ostrel"];
+const PRODS2 = [["Business current account", "L"], ["Business savings account", "L"], ["Business account with card payment collection", "M"]];
+const CHANS2 = [["Branch, face to face", "L"], ["Relationship manager visit to the premises", "L"], ["Branch, face to face", "L"], ["Fully digital, no video check", "M"]];

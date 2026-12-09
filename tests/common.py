@@ -68,6 +68,9 @@ def solve_analyst(pg, c, tweak=None):
         for grp in T['req']: pg.check('#b-req_' + grp[0])
     pg.fill('#b-reason', 'The decision follows the document record and the screening result for this file.')
     pg.fill('#b-note', 'What I checked: ID, bill and form. What I found: see the field comparison. What I decided: as chosen. Why: the document record.')
+    if not skip('esc'):
+        pg.check('#b-esc__' + ('yes' if T['esc'] else 'no'))
+        if T['esc']: pg.fill('#b-escNote', 'The screening record shows a confirmed match or an altered document. I recommend senior review and compliance action.')
     if not skip('tasks'):
         for t in ('id', 'occ', 'screen', 'xdoc', 'addr', 'exp', 'rate', 'decide'):
             pg.select_option('#b-tasks_' + t, 'done')
@@ -86,3 +89,58 @@ def solve_conceal(pg, c):
 
 def gaps(pg):
     return pg.locator('.gap').count()
+
+def case2(pg, cid):
+    return pg.evaluate("id=>KYC.getCase('d2',id)", cid)
+
+def open_case2(pg, shape, v, risky, seed=5, level=2):
+    pg.evaluate("a=>KYC.open('d2',a)", {'shape': shape, 'v': v, 'risky': risky, 'seed': seed, 'level': level})
+    pg.wait_for_selector('.cw')
+    return pg.evaluate("KYC.S.caseId")
+
+def solve_analyst2(pg, c, tweak=None):
+    """Fill a Desk 2 case exactly as the key expects, through the UI. tweak(step, c) may return True to skip a step."""
+    T = c['truth']; O = T['own']
+    skip = lambda s: tweak and tweak(s, c)
+    pg.click('#tab-documents')
+    for d in c['docs']:
+        pg.click('[data-act="open-doc"][data-id="%s"]' % d['id'])
+        if not skip('docs'):
+            pg.check('#b-docs_%s_dec__%s' % (d['id'], T['docDec'][d['id']][0]))
+            pg.fill('#b-docs_%s_reason' % d['id'], 'Compared the names, the shares and the dates with the other papers in the file.')
+    pg.click('#tab-ownership')
+    if not skip('own'):
+        for p in O['persons']:
+            pg.fill('#b-own_%s_pct' % p['id'], str(O['pct'][p['id']])); pg.select_option('#b-own_%s_basis' % p['id'], O['basis'][p['id']])
+        for x in O['corps']:
+            pg.select_option('#b-own_%s_state' % x['id'], x['state'])
+    if not skip('fields'):
+        for k in ('cname', 'addr', 'bo', 'sig'): pg.select_option('#b-fig_f_' + k, T['f'][k])
+    if not skip('figs'):
+        pg.fill('#b-fig_cap', str(T['cap'])); pg.fill('#b-fig_expected', str(T['expected']))
+    pg.click('#tab-screening')
+    if not skip('screen'):
+        pg.click('[data-act="run-screen"]')
+        for h in c['hits']:
+            th = T['hits'][h['id']]
+            pg.click('[data-act="open-hit"][data-id="%s"]' % h['id'])
+            pg.check('#b-hits_%s_dec__%s' % (h['id'], th['disp']))
+            if th['disp'] == 'false': r = 'Compared ' + ' and '.join(IDENT_WORDS[k] for k in th['diff']) + ': they differ from the person on file.'
+            elif th['disp'] == 'possible': r = 'The entry has no date of birth or role, so nationality and place alone cannot clear it.'
+            else: r = 'Date of birth, nationality and place all match the list entry.'
+            pg.fill('#b-hits_%s_reason' % h['id'], r)
+    pg.click('#tab-risk')
+    if not skip('risk'):
+        for f, al in T['fac'].items(): pg.check('#b-factors_%s__%s' % (f, al[0]))
+    pg.check('#b-dec__' + T['dec'][0])
+    if T['dec'][0] in ('hold', 'approve_cond'):
+        for grp in T['req']: pg.check('#b-req_' + grp[0])
+    pg.fill('#b-reason', 'The decision follows the shareholder list, the declaration and the screening result for this file.')
+    pg.fill('#b-note', 'What I checked: the papers and the ownership. What I found: see the field comparison. What I decided: as chosen. Why: the document record.')
+    if not skip('esc'):
+        pg.check('#b-esc__' + ('yes' if T['esc'] else 'no'))
+        if T['esc']: pg.fill('#b-escNote', 'The screening record shows a confirmed match on an owner. I recommend senior review and compliance action.')
+    if not skip('tasks'):
+        for t in ('reg', 'own', 'trace', 'ctrl', 'verify', 'screen', 'rate', 'decide'): pg.select_option('#b-tasks_' + t, 'done')
+    pg.click('#submit')
+    pg.wait_for_selector('text=Gaps, named exactly')

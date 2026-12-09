@@ -230,7 +230,7 @@ const DESKS = {};
 const DESK_ORDER = ["d1", "d2", "d3", "d4"];
 const DESK_META = {
   d1: { n: 1, name: "Individual onboarding (CDD)", plain: "Check one new person's ID and details, screen them, rate the risk, decide how much diligence they need.", practise: "Spotting mismatches between documents, clearing screening hits by comparing named identifiers, and matching diligence to risk.", ch: ["ch1", "ch2", "ch4"], conc: ["ch7"], built: "Built" },
-  d2: { n: 2, name: "Business onboarding (KYB and ownership)", plain: "Check a company's papers, find the real people behind it, rate the risk.", practise: "Working out who owns 20 percent or more, directly or through other companies, and who controls the company by other means.", ch: ["ch3", "ch2"], conc: ["ch7"], built: "Planned for milestone 2" },
+  d2: { n: 2, name: "Business onboarding (KYB and ownership)", plain: "Check a company's papers, find the real people behind it, rate the risk.", practise: "Working out who owns 20 percent or more, directly or through other companies, and who controls the company by other means.", ch: ["ch3", "ch2"], conc: ["ch7"], built: "Built" },
   d3: { n: 3, name: "EDD file", plain: "Build the deeper file for a high-risk customer: PEP, source of funds, source of wealth, approval note.", practise: "Matching each wealth claim to evidence and writing an approval note for senior management.", ch: ["ch5"], conc: ["ch7"], built: "Planned for milestone 3" },
   d4: { n: 4, name: "Periodic and trigger review", plain: "Compare what the file says with what the account does, then keep, raise or lower the rating.", practise: "Finding gaps between expected and actual activity and justifying a rating change with a named fact.", ch: ["ch6"], conc: ["ch7"], built: "Planned for milestone 3" }
 };
@@ -267,7 +267,7 @@ function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(flush, 300); }
 function flush() { clearTimeout(saveT); const w = curW(); if (w) accrue(w); if (S.desk && WORK[S.desk]) lsSet(S.desk + ".work", WORK[S.desk]); lsSet("draft", { view: S.view, desk: S.desk, caseId: S.caseId, hb: S.hb }); saveLine("Saved in this browser " + hhmmss(Date.now()) + "."); }
 function accrue(w) { const n = Date.now(); if (S.view === "case" && !w.done && document.visibilityState === "visible") w.elapsed += Math.min(n - w.last, 5000); w.last = n; }
 function log(txt) { const w = curW(); if (!w) return; const a = w.audit, l = a[a.length - 1]; if (l && l.x === txt) return; a.push({ t: Date.now(), x: txt }); }
-function hasWork(w) { return !!w && (w.audit.length > 1 || Object.keys(w.fig).length > 0 || !!w.reason || !!w.dec || !!w.note); }
+function hasWork(w) { return !!w && (w.audit.length > 1 || Object.keys(w.fig).length > 0 || Object.keys(w.own || {}).length > 0 || !!w.reason || !!w.dec || !!w.note); }
 function statusOf(desk, desc, seat) { const w = getW(desk, desc.id, seat, false); if (w && w.done) return "Completed"; if (w) return "In progress"; return "Action required"; }
 
 /* ----- app state ----- */
@@ -312,6 +312,9 @@ function auditFor(path, val, c, w) {
   if (p[0] === "docs" && p[2] === "dec") return `Document "${(c.docs.find(d => d.id === p[1]) || {}).type}": ${decName(DOC_DEC, val)}`;
   if (p[0] === "hits" && p[2] === "dec") return `Screening hit "${(c.hits.find(h => h.id === p[1]) || {}).matched}": ${decName(HIT_DEC, val)}`;
   if (p[0] === "factors") return `Risk factor "${(D.factors.find(f => f.id === p[1]) || {}).label}" set to ${LVL[val]}`;
+  if (p[0] === "own" && p[2] === "basis") return `Ownership: recorded what ${((c.own.persons.concat(c.own.corps)).find(x => x.id === p[1]) || {}).name || "a person"} is`;
+  if (p[0] === "own" && p[2] === "state") return `Ownership: recorded whether the person behind ${((c.own.corps).find(x => x.id === p[1]) || {}).name || "a holder"} is shown`;
+  if (path === "esc") return val === "yes" ? "Marked for senior review" : "Kept at analyst level";
   if (path === "ov.band") return val ? `Band override to ${val}` : "Band override removed";
   if (path === "dec") return `Decision selected: ${(D.decisions.find(d => d.id === val) || {}).label}`;
   if (p[0] === "req") return `Document request ${val ? "ticked" : "unticked"}: ${(D.requests.find(r => r.id === p[1]) || {}).label}`;
@@ -428,19 +431,19 @@ TABS.documents = function (c, w, D) {
   return `<h2>Documents in the file</h2><p class="small">Open a document to read it. Invented numbers start with XX.</p>${c.docs.map(d => docCard(c, d, w, false)).join("")}`;
 };
 TABS.screening = function (c, w, D) {
-  const run = w.screen.run;
-  if (!run) return `<h2>Screening</h2><p>Screening has not been run for this customer.</p><button class="btn pri" data-act="run-screen">Run screening on the customer name</button>`;
+  const run = w.screen.run, who = c.screenWho || "the customer name", hits = D.visibleHits ? D.visibleHits(c, w) : c.hits;
+  if (!run) return `<h2>Screening</h2><p>Screening has not been run for ${esc(who)}.</p><button class="btn pri" data-act="run-screen">Run screening on ${esc(who)}</button>`;
   const id = c.ident;
-  return `<h2>Screening results</h2><p>${c.hits.length ? `${c.hits.length} possible match${c.hits.length === 1 ? "" : "es"} returned.` : "No hits were returned for this name."} A possible match is not a confirmed match.</p>
-<div class="callout"><b>Customer on file</b>: date of birth ${esc(fmtD(id.dob))}, nationality ${esc(id.nat)}, place ${esc(id.place)}, role ${esc(id.role)}.</div>
-<div class="hits">${c.hits.map(h => hitCard(c, h, w)).join("")}</div>`;
+  return `<h2>Screening results</h2><p>${hits.length ? `${hits.length} possible match${hits.length === 1 ? "" : "es"} returned.` : "No hits were returned for these names."} A possible match is not a confirmed match.${c.screenNote ? " " + esc(c.screenNote) : ""}</p>
+${id ? `<div class="callout"><b>Customer on file</b>: date of birth ${esc(fmtD(id.dob))}, nationality ${esc(id.nat)}, place ${esc(id.place)}, role ${esc(id.role)}.</div>` : ""}
+<div class="hits">${hits.map(h => hitCard(c, h, w)).join("")}</div>`;
 };
 function hitCard(c, h, w) {
-  const hw = w.hits[h.id] || {}, op = hw.opened;
+  const hw = w.hits[h.id] || {}, op = hw.opened, idn = h.ident || c.ident, onFile = h.ident ? "Person on file" : "Customer on file";
   return `<article class="hit"><div class="hh"><b>${esc(h.matched)}</b><span class="row"><span class="tag mute">${esc(h.list)}</span><span class="tag ${h.strength === "Strong" ? "bad" : h.strength === "Medium" ? "warn" : "mute"}">Match strength: ${esc(h.strength)}</span></span></div>
-<div class="hb">${op ? `<table class="cmp"><tr><th>Identifier</th><th>List entry</th><th>Customer on file</th></tr>
-<tr><td>Date of birth</td><td>${esc(h.dob)}</td><td>${esc(fmtD(c.ident.dob))}</td></tr><tr><td>Nationality</td><td>${esc(h.nat)}</td><td>${esc(c.ident.nat)}</td></tr>
-<tr><td>Place</td><td>${esc(h.place)}</td><td>${esc(c.ident.place)}</td></tr><tr><td>Role</td><td>${esc(h.role)}</td><td>${esc(c.ident.role)}</td></tr></table>
+<div class="hb">${op ? `${h.who ? `<p class="small">Screened name: ${esc(h.who)}</p>` : ""}<table class="cmp"><tr><th>Identifier</th><th>List entry</th><th>${onFile}</th></tr>
+<tr><td>Date of birth</td><td>${esc(h.dob)}</td><td>${esc(fmtD(idn.dob))}</td></tr><tr><td>Nationality</td><td>${esc(h.nat)}</td><td>${esc(idn.nat)}</td></tr>
+<tr><td>Place</td><td>${esc(h.place)}</td><td>${esc(idn.place)}</td></tr><tr><td>Role</td><td>${esc(h.role)}</td><td>${esc(idn.role)}</td></tr></table>
 <p class="small">Source: ${esc(h.src)}. ${esc(h.note)}</p>
 <h3>Your disposition</h3>${radios("hits." + h.id + ".dec", w, HIT_DEC)}
 <label for="${bid("hits." + h.id + ".reason")}">Reason: name the identifiers you compared</label>${ta("hits." + h.id + ".reason", w, "Which identifiers matched or did not, and what that means", 3)}`
@@ -463,11 +466,12 @@ TABS.notes = function (c, w, D) {
 
 /* decision panel + dock */
 function decisionPanel(c, w, D) {
-  const hold = w.dec === "hold";
+  const hold = w.dec === "hold" || w.dec === "approve_cond";
   return `<section class="card" aria-label="Decision panel"><h2>Figures and findings you recorded</h2>${D.findings(c, w)}
 <label for="${bid("reason")}">Reason for your decision (type it yourself)</label>${ta("reason", w, "State the fact or record that drives the decision", 4)}
 <h3>Decision</h3><div class="rg" style="flex-direction:column" role="radiogroup" aria-label="Decision">${D.decisions.map(d => `<label><input type="radio" name="dec" id="${bid("dec", d.id)}" data-bind="dec" value="${d.id}" ${w.dec === d.id ? "checked" : ""}> ${esc(d.label)}</label>`).join("")}</div>
-${hold ? `<h3>Documents to request (name which)</h3>${D.requests.map(r => chk("req." + r.id, w, r.label)).join("")}` : ""}
+${hold ? `<h3>${w.dec === "approve_cond" ? "Conditions to name (documents still to come)" : "Documents to request (name which)"}</h3>${D.requests.map(r => chk("req." + r.id, w, r.label)).join("")}` : ""}
+${D.extraPanel ? D.extraPanel(c, w) : ""}
 <label for="${bid("note")}">Case note for the file</label><p class="small" style="margin:0 0 4px">Structure: what I checked, what I found, what I decided, why.</p>${ta("note", w, "What I checked: ... What I found: ... What I decided: ... Why: ...", 5)}</section>`;
 }
 function dock(c, w, D) {
@@ -546,7 +550,7 @@ ${conceal ? `<section class="card"><h2>Counts</h2>${kv([["Gaps found", res.found
 <section class="card"><h2>Your answers against the key, field by field</h2><table class="res-t"><thead><tr><th>Field</th><th>Expected</th><th>You</th><th></th></tr></thead><tbody>${res.rows.map(r => `<tr><td>${esc(r.field)}</td><td>${esc(r.expected)}</td><td>${esc(r.did)}</td><td>${r.ok ? '<span class="tag ok">Matches key</span>' : '<span class="tag bad">Gap</span>'}</td></tr>`).join("")}</tbody></table></section>
 ${res.tasks ? `<section class="card"><h2>Tasks: what you marked against what was checked</h2><table class="res-t"><thead><tr><th>Task</th><th>You marked</th><th>What the record shows</th></tr></thead><tbody>${res.tasks.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(t.marked)}</td><td>${esc(t.note)}${t.flag ? ` <span class="tag bad">Mismatch</span>` : ""}</td></tr>`).join("")}</tbody></table></section>` : ""}
 ${res.auditNotes && res.auditNotes.length ? `<section class="card"><h2>What your audit trail shows</h2><ul>${res.auditNotes.map(a => `<li>${esc(a)}</li>`).join("")}</ul></section>` : ""}
-${res.review ? `<section class="card"><h2>Second review</h2><p>${esc(res.review)}</p></section>` : ""}
+${res.review ? `<section class="card"><h2>Senior review (scripted)</h2><p>${esc(res.review)}</p></section>` : ""}
 <section class="card"><h2>What the case truth was</h2><p>${esc(res.truthText)}</p></section>
 <section class="card"><h2>Read in the Handbook</h2><ul>${(res.read || []).map(r => `<li><button class="linkbtn" data-act="hb-open" data-ch="${r.sec.split("-")[0]}" data-sec="${r.sec}" data-from="result">${esc(hbSecTitle(r.sec))}</button></li>`).join("")}</ul></section>
 <section class="card"><h2>Answer key</h2>${S.armKey === 2 ? D.key(c) : `<p class="small">The key shows every expected answer for this case. It needs two presses.</p><button class="btn" data-act="key">${S.armKey === 1 ? "Press again to show the answer key" : "Show answer key"}</button>`}</section>
@@ -571,7 +575,7 @@ VIEWS.score = function () {
   };
   return `<div class="crumb"><h1>Scorecard</h1></div><p class="small">No points, no streaks. Each desk and seat keeps its own history in this browser.</p>${DESK_ORDER.filter(d => DESKS[d]).map(d => card(d, "analyst") + card(d, "conceal")).join("")}`;
 };
-const GAP_TAGS = { doc: "Document decision", docreason: "Missing document reason", fields: "Field comparison", fig: "Recorded figures", occ: "Occupation fit", hit: "Screening disposition", hitreason: "Screening reason without identifiers", factor: "Risk factor pick", band: "Band", override: "Override reason", dec: "Decision", rdd: "Reduced due diligence rule", req: "Documents requested", reason: "Decision reason", single: "Deciding on one fact", note: "Case note", task: "Task marked Done without the work", screen: "Screening not run" };
+const GAP_TAGS = { doc: "Document decision", docreason: "Missing document reason", fields: "Field comparison", fig: "Recorded figures", occ: "Occupation fit", hit: "Screening disposition", hitreason: "Screening reason without identifiers", factor: "Risk factor pick", band: "Band", override: "Override reason", dec: "Decision", rdd: "Reduced due diligence rule", req: "Documents requested", reason: "Decision reason", single: "Deciding on one fact", note: "Case note", task: "Task marked Done without the work", screen: "Screening not run", esc: "Senior review step", escnote: "Handover note", own: "Ownership: person not found", ownpct: "Ownership: share worked out", ownbasis: "Ownership: basis for being an owner", corp: "Ownership: company that holds shares" };
 
 /* ----- settings ----- */
 VIEWS.settings = function () {
@@ -592,7 +596,7 @@ document.addEventListener("input", ev => {
   if (e.id === "hb-q") { S.hb.q = e.value; hbSearchRefresh(); return; }
   if (!e.dataset || !e.dataset.bind) return; const w = curW(); if (!w || w.done) return;
   if (e.type === "radio" || e.type === "checkbox" || e.tagName === "SELECT") return;
-  setPath(w, e.dataset.bind, e.value); if (e.dataset.bind.startsWith("fig.")) log("Recorded " + (curD().figLabels[e.dataset.bind.split(".")[1]] || "a figure"));
+  setPath(w, e.dataset.bind, e.value); if (e.dataset.bind.startsWith("fig.")) log("Recorded " + (curD().figLabels[e.dataset.bind.split(".")[1]] || "a figure")); else if (/^own\..*\.pct$/.test(e.dataset.bind)) log("Recorded a share percentage on the Ownership tab");
   refreshDock(); scheduleSave();
 });
 document.addEventListener("change", ev => {
@@ -618,7 +622,7 @@ ACT.seat = (b) => { const d = b.dataset.desk; CFG.seat[d] = b.dataset.seat; save
 ACT["open-case"] = (b) => startCase(S.desk, b.dataset.id);
 ACT["open-doc"] = (b) => { const w = curW(), c = curC(), d = c.docs.find(x => x.id === b.dataset.id); (w.docs[d.id] = w.docs[d.id] || {}).opened = true; log("Opened document: " + d.type); render(); scheduleSave(); };
 ACT["open-hit"] = (b) => { const w = curW(), c = curC(), h = c.hits.find(x => x.id === b.dataset.id); (w.hits[h.id] = w.hits[h.id] || {}).opened = true; log("Opened screening hit: " + h.matched); render(); scheduleSave(); };
-ACT["run-screen"] = () => { const w = curW(); w.screen.run = true; log("Screening run on the customer name"); render(); scheduleSave(); };
+ACT["run-screen"] = () => { const w = curW(); w.screen.run = true; log("Screening run on " + (curC().screenWho || "the customer name")); render(); scheduleSave(); };
 ACT["audit-all"] = () => { curW().showAudit = true; render(); };
 ACT["take-next"] = () => {
   const desk = S.desk, seat = curSeat(); ensureQueue(desk); const open = Q[desk].items.filter(d => statusOf(desk, d, seat) !== "Completed");
@@ -642,6 +646,148 @@ ACT.src = (b) => { const d = $("#sources"); d.open = true; const ids = (b.datase
 
 /* ----- boot ----- */
 window.KYC = { S, CFG, DESKS, Q, WORK, ATT, getCase, newDesc, startCase, go, render, flush, judge: (id) => { const c = getCase(S.desk, id), w = getW(S.desk, id, curSeat(), false); return curSeat() === "conceal" ? concealJudge(c, w, DESKS[S.desk]) : DESKS[S.desk].judge(c, w); }, open: function (desk, force) { ensureQueue(desk); const d = newDesc(desk, force); Q[desk].items.push(d); saveQ(desk); startCase(desk, d.id); return d.id; } };
+
+/* ===== judge_common.js: keyword rules and judge steps that every desk uses. Desks call these from their own judge. Keyword checks only: nothing here reads meaning. ===== */
+const IDENT_RE = { dob: /birth|dob|born|\bage\b/i, nat: /national|citizen|filipino|valder|karnes|orsol/i, place: /place|city|town|address|resid|province|lives|location|barangay/i, role: /role|occupation|job|position|employer|works?\b|profession/i };
+const IDENT_NAME = { dob: "date of birth", nat: "nationality", place: "place", role: "role" };
+const FACT_RE = /id\b|licen[cs]e|passport|document|birth|dob|name|address|bill|letter|payslip|income|expir|screen|hit|match|identifier|lease|record|certificate|nationalit|occupation|employer|salary|credits|activity|registry|date|proof|evidence|owner|share|agreement|declaration|list|holding|nominee|control|proxy|percent/i;
+const DOCFACT_RE = /document|licen[cs]e|passport|birth|dob|expir|bill|letter|payslip|identifier|lease|record|registry|certificate|screen|hit|list entry|income|proof|evidence|credits|activity|form|date|address|agreement|declaration|shareholder|list|proxy/i;
+const SINGLE_RE = /nationalit|foreign|filipino|amount|large|big sum|occupation|job|student|unemployed/i;
+const GENERIC_RE = /^\W*(looks?\s+fine|seems?\s+(ok|fine)|ok(ay)?|fine|all\s+good|no\s+issues?|good|approved?|trust|nothing\s+wrong)\W*$/i;
+const MITIG_RE = /document|letter|record|payslip|statement|registry|id\b|passport|licen[cs]e|certificate|lease|bill|evidence|proof/i;
+const HITDEC_EXPECT = { false: "False match", possible: "Possible match (needs more info)", true: "True match (escalate)" };
+const ESC_RULE = "Desk rule on senior review (invented for this practice desk): send the file to a senior analyst when a list match or a PEP link is confirmed, or when a document looks altered. You recommend. The senior analyst decides. Never tell the customer why.";
+const D_FIELD_OPTS = [["agree", "Agree"], ["format", "Format difference only"], ["conflict", "Real conflict or not supported"], ["na", "No document to compare"]];
+
+function identNamed(text) { return Object.keys(IDENT_RE).filter(k => IDENT_RE[k].test(text || "")); }
+function hitWhy(c, h, th) {
+  const id = h.ident || c.ident, lab = th.diff.map(k => IDENT_NAME[k]);
+  if (th.disp === "false") return `It differs from ${h.ident ? "the person" : "the customer"} on ${lab.join(", ")}. List entry: date of birth ${h.dob}, nationality ${h.nat}, place ${h.place}, role ${h.role}. ${h.ident ? "Person on file" : "Customer"}: ${fmtD(id.dob)}, ${id.nat}, ${id.place}, ${id.role}.`;
+  if (th.disp === "possible") return `The entry does not give enough to separate the ${h.ident ? "person" : "customer"} from it (date of birth ${h.dob}, role ${h.role}). Nothing clears it and nothing confirms it. Record a possible match and get more detail.`;
+  return `Date of birth, nationality and place match the list entry (${h.dob}, ${h.nat}, ${h.place}). Matching identifiers confirm it; a role difference alone does not clear it.`;
+}
+function jNew() {
+  const J = { G: [], ST: [], rows: [], N: [], secs: [], review: "" };
+  J.gap = (tag, field, expected, did, why, sec) => { J.G.push({ tag, field, expected, did, why, sec }); if (sec && !J.secs.includes(sec)) J.secs.push(sec); };
+  return J;
+}
+/* documents: one decision and one typed reason per document */
+function jDocs(J, c, w, T, sec) {
+  let ok = 0;
+  c.docs.forEach(doc => {
+    const dw = w.docs[doc.id] || {}, dec = dw.dec || "", okSet = T.docDec[doc.id], exp = okSet.map(x => decName(DOC_DEC, x)).join(" or ");
+    let did, good = false;
+    if (!dec) { did = dw.opened ? "Opened, no decision" : "Not opened, no decision"; J.gap("doc-" + doc.id, doc.type + ": decision", exp, did, T.docWhy[doc.id] + " Every document needs a decision.", sec); }
+    else if (!okSet.includes(dec)) { did = decName(DOC_DEC, dec); J.gap("doc-" + doc.id, doc.type + ": decision", exp, did, T.docWhy[doc.id], sec); }
+    else { did = decName(DOC_DEC, dec); good = true; ok++; if (!(dw.reason || "").trim()) J.gap("docreason-" + doc.id, doc.type + ": reason", "A typed reason", "Reason left empty", "A decision on a document needs a written reason in the file.", "ch0-reason"); }
+    J.rows.push({ field: doc.type + " decision", expected: exp, did: did || "None", ok: good });
+  });
+  if (ok === c.docs.length) J.ST.push(`All ${ok} document decisions match the key.`); else if (ok * 2 >= c.docs.length) J.ST.push(`${ok} of ${c.docs.length} document decisions match the key.`);
+}
+/* field comparisons: fields = [[key,label]], opts = options list */
+function jFields(J, w, T, fields, opts, secs) {
+  let ok = 0;
+  fields.forEach(f => {
+    const k = f[0], exp = T.f[k], got = w.fig["f_" + k] || "", good = exp === "na" ? (got === "" || got === "na" || got === "agree") : got === exp;
+    const expTxt = decName(opts, exp) + ". " + T.fw[k];
+    if (good) ok++; else J.gap("fields-" + k, f[1], expTxt, got ? decName(opts, got) : "Not assessed",
+      !got ? "The comparison was never recorded. Mismatches are how many cases are solved." : exp === "conflict" ? "A real difference was not called a conflict. A mismatch needs a verifying document request, not a guess." : exp === "format" || exp === "agree" ? "Raising a format difference as a real conflict sends a clean file to hold." : "There was nothing to compare.", exp === "format" ? secs.format : secs.check);
+    J.rows.push({ field: "Field: " + f[1], expected: decName(opts, exp), did: got ? decName(opts, got) : "Not assessed", ok: good });
+  });
+  if (ok === fields.length) J.ST.push(`All ${ok} field comparisons match the key.`); else if (ok >= 2) J.ST.push(`${ok} of ${fields.length} field comparisons match the key.`);
+}
+/* figures: list = [[key, label, expected]] */
+function jFigs(J, w, list, why, sec) {
+  list.forEach(x => {
+    const got = w.fig[x[0]], ok = got !== undefined && got !== "" && Math.abs(Number(got) - x[2]) <= 1, did = got === undefined || got === "" ? "Not recorded" : money(got);
+    if (!ok) J.gap("fig-" + x[0], x[1], money(x[2]) + " (as written on the form)", did, why, sec);
+    J.rows.push({ field: x[1], expected: money(x[2]), did, ok });
+  });
+}
+/* screening: vis(h) says whether the learner could have screened the person behind the hit */
+function jHits(J, c, w, T, vis, hiddenWhy) {
+  if (!w.screen.run) { J.gap("screen", "Screening", "Run screening on the names in the file", "Never run", "Without screening nothing is cleared or escalated. A file cannot be approved unscreened.", "ch4-screening"); J.rows.push({ field: "Screening run", expected: "Run", did: "Never run", ok: false }); }
+  else if (!c.hits.length) { J.ST.push("Screening run. No hits were returned, nothing to dispose."); J.rows.push({ field: "Screening run", expected: "Run", did: "Run", ok: true }); }
+  c.hits.forEach(h => {
+    const hw = w.hits[h.id] || {}, th = T.hits[h.id], dec = hw.dec || "", reason = hw.reason || "", ok = dec === th.disp, lab = "Hit: " + h.matched + " (" + h.list + ")";
+    if (!w.screen.run) return;
+    if (vis && !vis(h)) { J.gap("hit-" + h.id, lab, HITDEC_EXPECT[th.disp], "Never screened", hiddenWhy, "ch4-compare"); J.rows.push({ field: "Hit: " + h.matched, expected: HITDEC_EXPECT[th.disp], did: "Never screened", ok: false }); return; }
+    if (!dec) J.gap("hit-" + h.id, lab, HITDEC_EXPECT[th.disp], "No disposition", hitWhy(c, h, th), "ch4-compare");
+    else if (!ok) J.gap("hit-" + h.id, lab, HITDEC_EXPECT[th.disp], decName(HIT_DEC, dec), hitWhy(c, h, th), "ch4-compare");
+    else {
+      const named = identNamed(reason);
+      if (!named.length) J.gap("hitreason-" + h.id, "Hit reason: " + h.matched, "A reason that names the identifiers compared (date of birth, nationality, place, role)", reason.trim() ? `"${reason.trim()}"` : "Reason left empty", "A hit is cleared only by comparing named identifiers. A reason without them cannot be checked later.", "ch4-compare");
+      else if (th.disp === "false" && !th.diff.some(k => named.includes(k))) J.gap("hitreason-" + h.id, "Hit reason: " + h.matched, "Name an identifier that separates the " + (h.ident ? "person" : "customer") + " from the entry: " + th.diff.map(k => IDENT_NAME[k]).join(", "), "You named: " + named.map(k => IDENT_NAME[k]).join(", "), "The identifiers you named do not separate the " + (h.ident ? "person" : "customer") + " from the entry. Clearing on a matching identifier proves nothing.", "ch4-compare");
+      else J.ST.push(`Hit "${h.matched}" disposed correctly, with identifiers named (${named.map(k => IDENT_NAME[k]).join(", ")}).`);
+    }
+    J.rows.push({ field: "Hit: " + h.matched, expected: HITDEC_EXPECT[th.disp], did: dec ? decName(HIT_DEC, dec) : "No disposition", ok });
+  });
+}
+/* risk factors and the final band */
+function jFactors(J, c, w, T, D, facWhy) {
+  const ownBand = bandOf(c, w);
+  if (T.noRate) return ownBand;
+  let fk = 0, nf = 0;
+  D.factors.forEach(f => {
+    if (f.na) return; nf++; const got = w.factors[f.id], al = T.fac[f.id], ok = !!got && al.includes(got);
+    if (ok) fk++; else J.gap("factor-" + f.id, "Risk factor: " + f.label, al.map(x => LVL[x]).join(" or "), got ? LVL[got] : "Not picked", facWhy(c, f.id, al), "ch2-rating");
+    J.rows.push({ field: "Risk factor: " + f.label, expected: al.map(x => LVL[x]).join(" or "), did: got ? LVL[got] : "Not picked", ok });
+  });
+  if (fk === nf) J.ST.push("All risk factors match the key."); else if (fk >= nf - 2 && fk) J.ST.push(`${fk} of ${nf} risk factors match the key.`);
+  const bok = !!ownBand && T.band.includes(ownBand);
+  if (!bok) J.gap("band", "Final band", T.band.join(" or "), ownBand || "No band", "The highest single factor sets the band unless a documented reason says otherwise.", "ch2-rating");
+  J.rows.push({ field: "Final band", expected: T.band.join(" or "), did: ownBand || "No band", ok: bok });
+  return ownBand;
+}
+function jOverride(J, c, w) {
+  if (!w.ov.band) return;
+  const rs = (w.ov.reason || "").trim(), words = rs.split(/\s+/).filter(Boolean).length, sug = suggestBand(c, w), lower = BANDS.indexOf(w.ov.band) < BANDS.indexOf(sug);
+  if (rs.length < 25 || words < 5 || GENERIC_RE.test(rs)) J.gap("override", "Band override reason", "A typed reason that names the record or fact behind a different band", rs ? `"${rs}"` : "Empty", "An override with no rationale is a standard audit finding.", "ch2-override");
+  else if (lower && !MITIG_RE.test(rs)) J.gap("override", "Band override reason", "A reason that names the record that lowers the band", `"${rs}"`, "Lowering a band needs a named mitigating record. Lowering it to avoid work shows in the audit trail.", "ch2-override");
+  else J.ST.push("Your band override carried a typed reason that names a fact.");
+}
+/* documents named for a hold (or for conditions). when = true if the chosen decision needs them */
+function jReqs(J, w, T, D, when, sec) {
+  if (!when || !T.req.length) return;
+  const names = ids => ids.map(i => (D.requests.find(r => r.id === i) || {}).label).join(" or ");
+  T.req.forEach((grp, i) => { if (grp.some(x => w.req[x])) J.ST.push(`You named a document that settles it: ${grp.filter(x => w.req[x]).map(x => (D.requests.find(r => r.id === x) || {}).label).join("; ")}.`); else J.gap("req-" + i, "Documents requested", names(grp), D.requests.filter(r => w.req[r.id]).map(r => r.label).join("; ") || "No document named", "A hold must name the verifying document that would settle the difference.", sec); });
+  if (w.req.r_selfletter) J.gap("req-self", "Customer's own note requested", "A document from an independent source", "You ticked the customer's own note", "Desk rule: the customer's own note does not settle a difference between documents.", sec);
+}
+/* senior review step: the analyst recommends, a scripted senior analyst answers */
+function jEsc(J, c, w, T) {
+  const exp = !!T.esc, got = w.esc || "", note = (w.escNote || "").trim(), expTxt = exp ? "Send to a senior analyst with your recommendation" : "Handle at analyst level";
+  const whyExp = "A confirmed list match, a PEP link or an altered document is not settled by the analyst alone. The analyst recommends and a senior analyst decides.";
+  const next = T.outcome === "edd" ? "The file moves to the EDD queue for a senior-approved enhanced file." : "The file goes to compliance. Do not tell the customer why.";
+  let noteOk = false;
+  if (!got) { J.gap("esc", "Senior review step", expTxt, "Not chosen", exp ? whyExp : "Nothing in this file meets the senior review rule. Choose the step so the file shows you considered it.", "ch0-escalate"); J.review = "No senior review step was chosen, so nothing was sent."; }
+  else if (exp && got !== "yes") { J.gap("esc", "Senior review step", expTxt, "Kept at analyst level", whyExp, "ch0-escalate"); J.review = "No senior review took place. This file meets the senior review rule, so a decision at analyst level is not final."; }
+  else if (!exp && got === "yes") { J.gap("esc", "Senior review step", expTxt, "Sent to a senior analyst", "Nothing in this file meets the senior review rule. Sending up what you can settle yourself slows the queue and hides the real escalations.", "ch0-escalate"); J.review = "Senior analyst (scripted): returned without action. Nothing here meets the senior review rule. Settle it at your level."; }
+  else J.ST.push(exp ? "You sent the file for senior review, as the desk rule requires." : "You kept the file at analyst level, as the desk rule allows.");
+  if (got === "yes") {
+    noteOk = note.length >= 30 && !GENERIC_RE.test(note) && FACT_RE.test(note);
+    if (!noteOk) { J.gap("escnote", "Handover note to the senior analyst", "A note that names the fact, the record that shows it and your recommendation", note ? `"${note}"` : "Empty", "The senior analyst reads only this note first. A note with no fact and no record gets the file returned.", "ch0-escalate"); if (exp) J.review = "Senior analyst (scripted): returned. I cannot act on this note. It does not name the record that shows the problem. Add the fact, the record and your recommendation."; }
+    else { J.ST.push("Your handover note names a fact or record."); if (exp) J.review = "Senior analyst (scripted): received. Your note names the record. Agreed that the file needs senior action. " + next; }
+  }
+}
+/* reason, single-fact check and case note */
+function jReasonNote(J, w, singleSec) {
+  const rsn = (w.reason || "").trim();
+  if (w.dec) {
+    if (rsn.length < 20 || GENERIC_RE.test(rsn) || !FACT_RE.test(rsn)) J.gap("reason", "Decision reason", "A reason that names the fact or record behind the decision", rsn ? `"${rsn}"` : "Empty", "Every decision needs a written reason. \"Looks fine\" is not a reason an auditor can test.", "ch0-reason");
+    else J.ST.push("Your decision reason names a fact or record.");
+    if (SINGLE_RE.test(rsn) && !DOCFACT_RE.test(rsn.replace(SINGLE_RE, ""))) J.gap("single", "Reason rests on one fact", "A reason that cites a document or an identifier, not nationality, amount or occupation alone", `"${rsn}"`, "Never decide on nationality, amount or occupation alone.", singleSec);
+  }
+  if ((w.note || "").trim().length < 40) J.gap("note", "Case note", "What I checked, what I found, what I decided, why", w.note ? `"${w.note.trim()}"` : "Empty", "The note is what the next person reads. Four short parts are enough.", "ch0-reason"); else J.ST.push("You wrote a case note for the file.");
+}
+/* tasks marked Done against the work the file shows */
+function jTasks(J, c, w, D) {
+  return D.tasks.map(t => { const ev = D.evidence(t.id, c, w), m = w.tasks[t.id] || "not", flag = m === "done" && !ev; if (flag) J.gap("task-" + t.id, "Task: " + t.name, "Done only after the work is recorded", "Marked Done with no work recorded", "A task marked Done without evidence in the file is treated as not done.", "ch0-flow"); return { name: t.name, marked: stName(m), note: ev ? "Work recorded for this task." : "No work recorded for this task.", flag }; });
+}
+function escPanel(c, w) {
+  return `<h3>Senior review</h3><p class="small">${esc(ESC_RULE)}</p>${radios("esc", w, [["no", "Handle at analyst level"], ["yes", "Send to a senior analyst with my recommendation"]])}${w.esc === "yes" ? `<label for="${bid("escNote")}">Handover note to the senior analyst (type it yourself)</label>${ta("escNote", w, "What I found, which record shows it, what I recommend", 4)}` : ""}`;
+}
+function escTodo(w, t) { if (!w.esc) t.push("Senior review step not chosen"); else if (w.esc === "yes" && !(w.escNote || "").trim()) t.push("Handover note to the senior analyst not typed"); }
+function jDone(J, T, extra) { return Object.assign({ strong: J.ST, gaps: J.G, rows: J.rows, auditNotes: J.N, truthText: T.text, review: J.review }, extra || {}); }
 
 /* ===== names.js: per-market name pools and invented places. Everything here is invented practice material. ===== */
 const PEOPLE = {
@@ -682,6 +828,14 @@ function nameForms(P) {
   const ma = P.first === "Maria" ? "Ma." : P.first;
   return { id: (P.last + ", " + P.first + " " + P.mid).toUpperCase(), form: P.first + " " + P.mid[0] + ". " + P.last, poa: ma + " " + P.mid + " " + P.last, full: P.first + " " + P.mid + " " + P.last };
 }
+
+/* ----- business names for Desk 2 (invented) ----- */
+const CO_WORDS = ["Sinag", "Tala", "Hiraya", "Daloy", "Silangan", "Bituin", "Habagat", "Alon", "Luntian", "Kalikasan"];
+const CO_TRADES = [["Trading", "Wholesale of household goods", "Sales to shops and households"], ["Logistics", "Local trucking and delivery", "Delivery fees paid by business clients"], ["Foods", "Packed food production for local stores", "Sales to stores and canteens"], ["Hardware", "Retail and wholesale hardware", "Sales to builders and households"], ["Printing", "Commercial printing and packaging", "Print jobs for local firms"], ["Marine Supplies", "Fishing and boat supplies", "Sales to fishing cooperatives"]];
+const HOLD_WORDS = ["Pinagsama", "Lakas", "Bayanihan", "Pagsulong", "Tibay", "Ugnay"];
+const FHOLD_WORDS = ["Corvell", "Dunmere", "Ostrel"];
+const PRODS2 = [["Business current account", "L"], ["Business savings account", "L"], ["Business account with card payment collection", "M"]];
+const CHANS2 = [["Branch, face to face", "L"], ["Relationship manager visit to the premises", "L"], ["Branch, face to face", "L"], ["Fully digital, no video check", "M"]];
 
 /* ===== desk1_stories.js: STORY.<shape>[v](K) returns {h:{...},d:{...}} (honest and risky wording). =====
    Skeleton, answer key logic and judge live in desk1_cases.js and desk1.js. Only wording and the one tell change here.
@@ -1011,6 +1165,7 @@ function makeCase1(d) {
   T.rddOk = outcome === "clear" && allLow;
   T.dec = outcome === "clear" ? (T.rddOk ? ["approve_rdd", "approve_add"] : ["approve_add"]) : outcome === "verify" ? ["hold"] : outcome === "edd" ? ["edd"] : ["decline"];
   T.alt = outcome === "decline" && d.shape === "mismatch" ? ["hold"] : [];
+  T.esc = outcome === "edd" || outcome === "decline";
   T.req = X.req || [];
   T.income = inc; T.expected = exp; T.text = X.text; T.fundsDoc = X.funds;
   T.mustOpen = docs.map(x => x.id);
@@ -1037,22 +1192,343 @@ function makeCase1(d) {
   return {
     id: d.id, desk: "d1", shape: d.shape, v: d.v, risky: d.risky, level: d.level, today, queue: { due: d.due, age: d.age },
     cust: { name: nf.full, caseType: "New individual (CDD)", type: "Individual", custId: "C-" + String(ri(r, 100000, 999999)), onboard: today, purpose: X.purpose, product: prod[0], channel: chan[0], prior: "None (new customer)", priorCases: 0, reports: 0 },
-    form, rules: ["The ID must be unexpired on the case date.", "Proof of address must be in the customer's own name and dated within the last 3 months.", "If two documents disagree, ask for a document from an independent source. The customer's own note does not settle it.", "Reduced due diligence is allowed only if every risk factor is Low and screening is clean.", COUNTRY_RULE, "Analysts do not freeze or report. They escalate to compliance. Never tell the customer that suspicion is the reason."],
+    form, rules: ["The ID must be unexpired on the case date.", "Proof of address must be in the customer's own name and dated within the last 3 months.", "If two documents disagree, ask for a document from an independent source. The customer's own note does not settle it.", "Reduced due diligence is allowed only if every risk factor is Low and screening is clean.", COUNTRY_RULE, "Analysts do not freeze or report. They escalate to compliance. Never tell the customer that suspicion is the reason.", ESC_RULE],
     docs, hits, ident: { dob: P.dob, nat: P.natName, place: P.city, role: X.occ }, formVals: { income: inc, expected: exp }, truth: T, pic
+  };
+}
+
+/* ===== desk2_stories.js: Desk 2 story wording and structure. STORY2.<shape>[v](K) returns {h, d}: the honest and the risky version of one story.
+   Fields: nodes (who holds what, for the true picture), ctrl, bod (what the declaration says, default: the true owners), nom, agr, noHold, officers,
+   outcome (clear, cond, verify, edd, decline), req, fac, hit, gap and odd rows (t = the true picture, rec = records that show it, why), text. All invented. ===== */
+const STORY2 = { simple: [], layered: [], control: [], nominee: [] };
+const N5 = () => [["p1", 18], ["p2", 18], ["p3", 18], ["p4", 18], ["p5", 28]];
+const LAY_A = { co: [["p1", 60], ["h1", 40]], h1: [["p2", 60], ["p3", 40]] };
+const LAY_B = { co: [["p1", 50], ["h1", 50]], h1: [["p2", 50], ["p3", 50]] };
+const LAY_C = { co: [["p1", 50], ["h1", 50]], h1: [["h2", 60], ["p2", 40]], h2: [["p3", 80], ["p4", 20]] };
+
+STORY2.simple[0] = K => ({
+  h: { nodes: { co: [["p1", 100]] }, fac: { c_own: ["L"] }, text: `${K.n(1)} owns all the shares. The shareholder list, the declaration and the officer list agree. Nothing needs resolving.` },
+  d: { nodes: { co: [["p1", 60], ["p2", 40]] }, bod: [["p1", 100]], outcome: "verify", req: [["r_bod"]], fac: { c_own: ["L", "M"] },
+    gap: { bo: { t: `${K.n(2)} holds 40 percent and is a beneficial owner. The declaration names only ${K.n(1)}.`, rec: ["gis"], why: "The shareholder list shows a second holder at 40 percent. The declaration leaves that person out." } },
+    text: `The shareholder list shows two holders, ${K.n(1)} at 60 percent and ${K.n(2)} at 40 percent. The declaration names only ${K.n(1)}. A person at 40 percent must be declared.` }
+});
+STORY2.simple[1] = K => ({
+  h: { nodes: { co: [["p1", 70], ["p2", 30]] }, art: false, outcome: "cond", req: [["r_art"]], fac: { c_own: ["L"] },
+    text: `${K.n(1)} holds 70 percent and ${K.n(2)} holds 30 percent. Both are declared and verified. Only the articles of incorporation are still to come, so the file can be approved with that one condition.` },
+  d: { nodes: { co: [["p1", 100]] }, outcome: "edd", fac: { c_own: ["L"], c_pep: ["H"] },
+    hit: { on: "p1", list: "PEP list", strength: "Strong", disp: "true", role: "Provincial board member", src: "Practice PEP list, entry 412", note: "Strong name match." },
+    gap: { screen: { t: `${K.n(1)} is a politically exposed person. The list entry matches on date of birth, nationality and place.`, rec: ["screen"], why: "A true PEP match on the sole owner changes the due diligence level. It is only seen if the owner is screened and the identifiers are compared." } },
+    text: `The sole owner, ${K.n(1)}, is a true match to a PEP list entry. The ownership is simple and tidy. The PEP link means enhanced due diligence with senior approval.` }
+});
+STORY2.simple[2] = K => ({
+  h: { nodes: { co: [["p1", 100]] }, cnameFmt: true, fac: { c_own: ["L"] },
+    odd: { cname: { t: "Same company. \"Corp.\" on the form and \"Corporation\" on the certificate are one word written two ways.", rec: ["reg"], why: "An abbreviation is a format difference. The registration number is the same on every paper." } },
+    text: `One owner. The form writes "Corp." where the certificate writes "Corporation". That is a format difference. Registration number, address and owner all agree.` },
+  d: { nodes: { co: [["p1", 100]] }, poaOther: true, outcome: "verify", req: [["r_poa"]], fac: { c_own: ["L"] },
+    gap: { addr: { t: "The bill is for a different company that shares the building. This company's own presence at the address is not shown.", rec: ["poa"], why: "A bill in another company's name proves nothing about this company's address. Proof of address must be in the company's own name." } },
+    text: `The ownership is simple and every paper agrees, but the proof of business address is in the name of another company. Proof of address must be in the company's own name.` }
+});
+STORY2.simple[3] = K => ({
+  h: { nodes: { co: [["p1", 60], ["p2", 40]] }, gisAge: 330, officers: [["President", "p1"], ["Treasurer", "p2"]], fac: { c_own: ["L"] },
+    odd: { own: { t: "The shareholder list is almost a year old, which looks stale, but it is inside the 12 month rule and nothing in the file contradicts it.", rec: ["gis"], why: "The desk rule is a list dated within 12 months. It is, so it stands." } },
+    text: `Two owners, 60 and 40 percent. The shareholder list is 11 months old, inside the 12 month rule. ${K.n(2)} is the Treasurer, so the 40 percent holder has a role in the firm.` },
+  d: { nodes: { co: [["p1", 60], ["p2", 40]] }, officers: [["President", "p1"]], flag: true, outcome: "verify", req: [["r_share"]], fac: { c_own: ["M"] },
+    gap: { own: { t: `${K.n(2)} is the president's relative and has no role in the firm. ${K.n(1)} runs the company and paid for the 40 percent.`, rec: ["gis", "bod"], why: "A family member listed as owner with no role is a tell, not proof. Ask for proof of how and when the shares were paid for." } },
+    text: `Two owners are listed and declared. ${K.n(2)}, at 40 percent, holds no office and the declaration calls ${K.n(2)} a relative of the president. A family member listed as owner with no role is a tell. Ask for proof of how the shares were paid for.` }
+});
+
+STORY2.layered[0] = K => ({
+  h: { nodes: LAY_A, fac: { c_own: ["M"] }, text: `${K.n(1)} holds 60 percent directly. ${K.h(1)} holds 40 percent, and ${K.n(2)} owns 60 percent of it, so ${K.n(2)} holds 24 percent of the company. ${K.n(3)} holds 16 percent and is below 20. The declaration names ${K.n(1)} and ${K.n(2)}.` },
+  d: { nodes: LAY_A, bod: [["p1", 60]], outcome: "verify", req: [["r_bod"]], fac: { c_own: ["M"] },
+    gap: { bo: { t: `${K.n(2)} owns 60 percent of ${K.h(1)}, which holds 40 percent of the company: 24 percent. ${K.n(2)} is a beneficial owner and is not declared.`, rec: ["hold1"], why: "Multiply down the chain: 40 percent x 60 percent is 24 percent. A person at 24 percent through a holding company is a beneficial owner." } },
+    text: `${K.n(2)} owns 24 percent through ${K.h(1)} and is missing from the declaration. Stopping at the first company layer hides a beneficial owner.` }
+});
+STORY2.layered[1] = K => ({
+  h: { nodes: LAY_B, fac: { c_own: ["M"] }, text: `${K.n(1)} holds 50 percent. ${K.h(1)} holds 50 percent and is owned half by ${K.n(2)} and half by ${K.n(3)}, so each holds 25 percent. All three are declared.` },
+  d: { nodes: LAY_B, bod: [["p1", 50], ["p2", 25]], outcome: "verify", req: [["r_bod"]], fac: { c_own: ["M"] },
+    gap: { bo: { t: `${K.n(3)} owns half of ${K.h(1)}, which holds 50 percent: 25 percent. ${K.n(3)} is a beneficial owner and is not declared.`, rec: ["hold1"], why: "50 percent x 50 percent is 25 percent. Each owner of the holding company needs the same sum." } },
+    text: `Two of the three people at 20 percent or more are declared. ${K.n(3)}, at 25 percent through ${K.h(1)}, is left out.` }
+});
+STORY2.layered[2] = K => ({
+  h: { nodes: LAY_C, fac: { c_own: ["M"] },
+    odd: { bo: { t: `${K.n(2)} holds exactly 20 percent (40 percent of 50 percent). The test is 20 percent or more, so ${K.n(2)} is a beneficial owner and the declaration is right to name ${K.n(2)}.`, rec: ["hold1"], why: "20 percent is on the line and the line counts. The declaration is correct." } },
+    text: `Three layers. ${K.n(1)} holds 50 percent. ${K.n(3)} holds 24 percent (50 x 60 x 80). ${K.n(2)} holds exactly 20 percent (50 x 40). ${K.n(4)} holds 6 percent. The declaration names the first three. That is correct, because 20 counts.` },
+  d: { nodes: LAY_C, bod: [["p1", 50], ["p3", 24]], outcome: "verify", req: [["r_bod"]], fac: { c_own: ["M"] },
+    gap: { bo: { t: `${K.n(2)} holds exactly 20 percent (40 percent of ${K.h(1)}'s 50 percent). ${K.n(2)} is a beneficial owner and is not declared.`, rec: ["hold1"], why: "The test is 20 percent or more. A person at exactly 20 is a beneficial owner." } },
+    text: `Three layers. The declaration names ${K.n(1)} and ${K.n(3)} but not ${K.n(2)}, who holds exactly 20 percent. The test is 20 or more.` }
+});
+STORY2.layered[3] = K => ({
+  h: { nodes: LAY_A, foreign: "h1", fac: { c_own: ["M"] },
+    odd: { own: { t: "A holding company registered abroad is not unusual. Its shareholder list is certified by its own registry, so the people behind it are shown.", rec: ["hold1"], why: "A foreign holding company is a reason to ask, and here the certified list answers it." } },
+    text: `The 40 percent holder is registered abroad, which looks odd. Its shareholder list, certified by its own registry, shows ${K.n(2)} at 60 percent and ${K.n(3)} at 40 percent. That makes ${K.n(2)} a 24 percent owner, and the declaration names ${K.n(2)}.` },
+  d: { nodes: LAY_A, foreign: "h1", noHold: ["h1"], bod: [["p1", 60], ["h1", 40]], outcome: "verify", req: [["r_hold"]], fac: { c_own: ["M", "H"] },
+    gap: { bo: { t: `${K.n(2)} owns 60 percent of ${K.h(1)}, which holds 40 percent of the company: 24 percent. The declaration names the company, not the person, and no list shows who is behind it.`, rec: ["gis", "bod"], why: "A company is never the beneficial owner. Find the person behind it. Here the file has no list of the holding company's owners, so ask for one." } },
+    text: `A foreign holding company holds 40 percent and the declaration names the company itself as the owner. The file has no list of who owns the holding company. A company is not a beneficial owner, so ask for its certified shareholder list.` }
+});
+
+STORY2.control[0] = K => ({
+  h: { nodes: { co: N5() }, agr: { kind: "prefs" }, officers: [["President", "p5"], ["Treasurer", "p1"]], fac: { c_own: ["M"] },
+    text: `${K.n(5)} holds 28 percent. Four others hold 18 percent each. A shareholders' agreement gives pre-emption rights only, so no one has control by other means. Only ${K.n(5)} is a beneficial owner.` },
+  d: { nodes: { co: N5() }, agr: { kind: "appoint" }, ctrl: ["p1"], bod: [["p5", 28]], officers: [["President", "p5"], ["Treasurer", "p1"]], outcome: "verify", req: [["r_bod"]], fac: { c_own: ["M", "H"] },
+    gap: { ctrl: { t: `${K.n(1)} holds 18 percent but has the right to appoint three of the five directors. That is control by other means, so ${K.n(1)} is a beneficial owner.`, rec: ["agr"], why: "Control by other means can make a person a beneficial owner even when the multiplied share is below 20 percent." } },
+    text: `Five holders, none of the four at 18 percent reaches 20. The shareholders' agreement lets ${K.n(1)} appoint three of five directors. That control makes ${K.n(1)} a beneficial owner. The declaration names only ${K.n(5)}.` }
+});
+STORY2.control[1] = K => ({
+  h: { nodes: { co: N5() }, officers: [["President", "p5"], ["Treasurer", "p1"]], hit: { on: "p5", list: "PEP list", strength: "Medium", disp: "false", diff: ["dob", "place", "role"], role: "Municipal councillor", src: "Practice PEP list, entry 233", note: "Name match, same nationality." }, fac: { c_own: ["M"] },
+    text: `${K.n(5)} holds 28 percent and the other four hold 18 each. There is no control document in the file. A PEP list hit on ${K.n(5)} differs on date of birth, place and role, so it is a false match.` },
+  d: { nodes: { co: N5() }, agr: { kind: "casting" }, ctrl: ["p1"], bod: [["p5", 28]], officers: [["President", "p5"], ["Treasurer", "p1"]], outcome: "verify", req: [["r_bod"]], fac: { c_own: ["M", "H"] },
+    gap: { ctrl: { t: `${K.n(1)} holds 18 percent but has the casting vote on the board and a veto over the budget. That is control by other means.`, rec: ["agr"], why: "A casting vote and a budget veto decide what the company does. Control by other means can make a person a beneficial owner below 20 percent." } },
+    text: `${K.n(1)}, at 18 percent, holds the casting vote and a budget veto under a side agreement. That is control. The declaration names only ${K.n(5)}.` }
+});
+STORY2.control[2] = K => ({
+  h: { nodes: { co: N5() }, agr: { kind: "proxy_expired" }, officers: [["President", "p5"], ["Treasurer", "p1"]], fac: { c_own: ["M"] },
+    odd: { ctrl: { t: `A voting proxy to ${K.n(1)} is in the file, but it covered one meeting over a year ago and has expired. It gives ${K.n(1)} no control now.`, rec: ["agr"], why: "Read the dates. An expired proxy is history, not control." } },
+    text: `A voting proxy in favour of ${K.n(1)} is in the file. It covered a single meeting 14 months ago and has expired. No one has control by other means. Only ${K.n(5)} is a beneficial owner.` },
+  d: { nodes: { co: N5() }, agr: { kind: "proxy" }, ctrl: ["p1"], bod: [["p5", 28]], officers: [["President", "p5"], ["Treasurer", "p1"]], outcome: "verify", req: [["r_bod"]], fac: { c_own: ["M", "H"] },
+    gap: { ctrl: { t: `${K.n(2)}, ${K.n(3)} and ${K.n(4)} gave ${K.n(1)} a proxy to vote their shares on all matters until revoked. ${K.n(1)} controls 72 percent of the votes.`, rec: ["agr"], why: "A standing proxy puts the votes in one person's hands. That is control by other means." } },
+    text: `Three holders signed a standing proxy for ${K.n(1)}. ${K.n(1)} votes 72 percent of the shares. The declaration names only ${K.n(5)}.` }
+});
+STORY2.control[3] = K => ({
+  h: { nodes: { co: N5() }, agr: { kind: "veto_limited" }, officers: [["President", "p5"], ["Treasurer", "p1"]], fac: { c_own: ["M"] },
+    odd: { ctrl: { t: `${K.n(1)} has a veto, but only over a sale of the whole company. That is an ordinary protection for a minority holder and gives no control over running the company.`, rec: ["agr"], why: "Read what the clause covers. A narrow veto is not control." } },
+    text: `${K.n(1)} has a veto only over a sale of the whole company, a common protection for a minority holder. It does not give control. Only ${K.n(5)} is a beneficial owner.` },
+  d: { nodes: { co: N5() }, agr: { kind: "sideletter" }, ctrl: ["p1"], bod: [["p5", 28]], officers: [["President", "p5"], ["Treasurer", "p1"]], outcome: "verify", req: [["r_bod"]], fac: { c_own: ["M", "H"] },
+    gap: { ctrl: { t: `A side letter lets ${K.n(1)} remove any director and name the replacement. That is control by other means.`, rec: ["agr"], why: "The power to remove and replace directors is control. It makes ${K.n(1)} a beneficial owner at 18 percent." } },
+    text: `A side letter lets ${K.n(1)} remove any director and appoint the replacement. ${K.n(1)} controls the board at 18 percent. The declaration names only ${K.n(5)}.` }
+});
+
+STORY2.nominee[0] = K => ({
+  h: { nodes: { co: [["p1", 60], ["p2", 40]] }, nom: { holder: "p1", principal: "p3", mode: "full" }, fac: { c_own: ["M"] },
+    text: `${K.n(1)} holds 60 percent as a nominee. A nominee letter signed by ${K.n(1)} and ${K.n(3)} names ${K.n(3)} as the person the shares are held for, with an ID. ${K.n(3)} and ${K.n(2)} are the beneficial owners and both are declared.` },
+  d: { nodes: { co: [["p1", 60], ["p2", 40]] }, nom: { holder: "p1", mode: "none" }, bod: [["p1", 60], ["p2", 40]], outcome: "verify", req: [["r_nom"]], fac: { c_own: ["H"] },
+    gap: { bo: { t: `${K.n(1)} holds the 60 percent for someone else. The declaration names ${K.n(1)} as the owner and says the shares are held for a relative. Nobody is named and there is no nominee letter.`, rec: ["bod"], why: "A nominee hides the real owner. The declaration's own line says the shares are held for someone, but not whom. The customer's word is not independent." } },
+    text: `The declaration names ${K.n(1)} as owner of 60 percent, then says the shares are held on behalf of a relative. No one is named and there is no nominee letter. Ask for a nominee letter that names the person, with an ID.` }
+});
+STORY2.nominee[1] = K => ({
+  h: { nodes: { co: [["p1", 60], ["n1", 40]], n1: [["p3", 100]] }, nom: { holder: "n1", principal: "p3", mode: "full", corp: true }, fac: { c_own: ["M"] },
+    text: `${K.nominee} holds 40 percent as a corporate nominee. Its letter names ${K.n(3)} as the person the shares are held for. ${K.n(1)} and ${K.n(3)} are the beneficial owners and are declared.` },
+  d: { nodes: { co: [["p1", 60], ["n1", 40]] }, nom: { holder: "n1", mode: "none", corp: true }, bod: [["p1", 60], ["n1", 40]], outcome: "verify", req: [["r_nom"]], fac: { c_own: ["H"] },
+    gap: { bo: { t: `${K.nominee} holds the 40 percent for "a client". The declaration names the nominee company as the owner. No person is named.`, rec: ["nom", "bod"], why: "A company is never the beneficial owner, and a letter that says \"a client\" names no one. Ask for the person." } },
+    text: `${K.nominee} holds 40 percent and the declaration names that company as owner. Its letter refers to "a client" and names no one. Ask for a letter that names the person.` }
+});
+STORY2.nominee[2] = K => ({
+  h: { nodes: { co: [["p1", 100]] }, nom: { holder: "p1", principal: "p2", mode: "full" }, officers: [["President", "p2"], ["Corporate Secretary", "p1"]], fac: { c_own: ["M"] },
+    odd: { own: { t: `The only shareholder is ${K.n(1)}, the corporate secretary and a lawyer. A signed nominee letter names ${K.n(2)} as the real owner, and the declaration names ${K.n(2)}.`, rec: ["nom"], why: "A nominee is a reason to ask who is behind. Here the letter answers it and the declaration agrees." } },
+    text: `The sole shareholder is the corporate secretary. A signed nominee letter names ${K.n(2)} as the real owner, and the declaration names ${K.n(2)}. A nominee arrangement is explained by a document, so it is not a gap.` },
+  d: { nodes: { co: [["p1", 100]] }, nom: { holder: "p1", mode: "trust" }, bod: [["t1", 100]], officers: [["President", "p1"]], outcome: "verify", req: [["r_nom"]], fac: { c_own: ["H"] }, extraCorps: [{ id: "t1", state: "missing" }],
+    gap: { bo: { t: `The declared owner is ${K.trust}. A trust is not a beneficial owner. The letter names the trust and no trustee, settlor or beneficiary.`, rec: ["nom", "bod"], why: "Find the natural persons behind a trust. The letter names none of them." } },
+    text: `The sole shareholder holds the shares for ${K.trust}. The declaration names the trust as the owner, and the letter names no person. Ask for the trustee, settlor and beneficiaries.` }
+});
+STORY2.nominee[3] = K => ({
+  h: { nodes: { co: [["p1", 55], ["p2", 45]] }, nom: { holder: "p1", principal: "p3", mode: "full" }, fac: { c_own: ["M"] },
+    hit: { on: "p3", list: "PEP list", strength: "Strong", disp: "false", diff: ["dob", "role"], role: "Barangay captain", src: "Practice PEP list, entry 318", note: "Strong name match." },
+    odd: { own: { t: `${K.n(1)} is listed as the holder of 55 percent, but holds it as a nominee. A signed letter names ${K.n(3)} as the real owner, and the declaration names ${K.n(3)}.`, rec: ["nom"], why: "A nominee is a reason to ask who is behind. Here the letter answers it." } },
+    text: `${K.n(1)} holds 55 percent as a nominee for ${K.n(3)}, named in the letter. Screening ${K.n(3)} gives a strong name match to a PEP entry that differs on date of birth and role. It is a false match.` },
+  d: { nodes: { co: [["p1", 55], ["p2", 45]] }, nom: { holder: "p1", principal: "p3", mode: "full" }, outcome: "decline", fac: { c_own: ["M"] },
+    hit: { on: "p3", list: "Sanctions list (practice)", strength: "Strong", disp: "true", role: "Port authority officer", src: "Practice sanctions list, entry 77", note: "Strong name match." },
+    gap: { screen: { t: `${K.n(3)}, the real owner behind the nominee, is a true match to a sanctions list entry.`, rec: ["screen", "nom"], why: "The real owner is only found by reading the nominee letter. Screening only the nominee would miss the match." } },
+    text: `The nominee letter names ${K.n(3)} as the real owner of 55 percent. ${K.n(3)} is a true match to a sanctions list entry. Analysts do not decide on this alone: escalate to compliance and do not tell the customer why.` }
+});
+
+/* ===== desk2_cases.js: Desk 2 case skeleton and the ownership engine. Builds the paper file, the true ownership picture and the truth model from a descriptor and STORY2. ===== */
+const REQ2 = [
+  { id: "r_bod", label: "A signed beneficial ownership declaration that names every person at 20 percent or more and every person who controls the company" },
+  { id: "r_hold", label: "The holding company's own shareholder list, certified by its registry" },
+  { id: "r_nom", label: "A nominee or trust letter that names the person (or the trustee, settlor and beneficiaries), signed by both sides, with each person's ID" },
+  { id: "r_poa", label: "Proof of business address in the company's own name, dated within 3 months" },
+  { id: "r_art", label: "Articles of incorporation" },
+  { id: "r_share", label: "Proof of how and when the listed owner paid for the shares" },
+  { id: "r_selfletter", label: "A signed note from the customer explaining the difference" }
+];
+const REC2 = [
+  { id: "reg", label: "Certificate of registration" }, { id: "art", label: "Articles of incorporation" }, { id: "gis", label: "General information sheet (officers and owners)" },
+  { id: "hold1", label: "Holding company shareholder list" }, { id: "bod", label: "Beneficial ownership declaration" }, { id: "agr", label: "Shareholders' agreement, proxy or side letter" },
+  { id: "nom", label: "Nominee or trust letter" }, { id: "poa", label: "Proof of business address" }, { id: "form", label: "Application form fields" },
+  { id: "screen", label: "Screening result" }, { id: "registry", label: "Company registry record (outside the file)" }
+];
+const ROWDEFS2 = [["cname", "Company name"], ["addr", "Registered and business address"], ["own", "Shareholders (who holds the shares)"], ["bo", "Beneficial owners (the people behind)"], ["ctrl", "Control by other means"], ["screen", "Screening result"]];
+const OWN_BASIS = [["no", "Not a beneficial owner"], ["own", "Beneficial owner: owns 20 percent or more"], ["ctrl", "Beneficial owner: controls by other means"], ["nom", "Holds shares as a nominee for someone else"], ["unk", "Cannot tell yet: a document is needed"]];
+const OWN_STATE = [["found", "The owners behind it are shown in a document in the file"], ["missing", "The owners behind it are not shown: a document is needed"]];
+const OWN_THRESHOLD = 20;
+
+/* the engine: walk the holding tree and multiply down each chain. nodes = {company id: [[holder id, percent], ...]}. Holder ids: p = person, h = holding company, n = nominee company, t = trust. */
+function traceOwn2(nodes, nm, subst) {
+  const eff = {}, shown = {}, paths = {}, unres = {};
+  (function walk(id, mult, steps, mults) {
+    (nodes[id] || []).forEach(h => {
+      const hid = h[0], pct = h[1], m = Math.round(mult * pct) / 100, st = steps.concat([nm(hid) + " holds " + pct + " percent of " + (id === "co" ? "the company" : nm(id))]), ml = mults.concat([pct]);
+      if (nodes[hid]) return walk(hid, m, st, ml);
+      if (hid[0] !== "p") { unres[hid] = (unres[hid] || 0) + m; return; }
+      const who = (subst && subst[hid]) || hid;
+      shown[hid] = Math.round(((shown[hid] || 0) + m) * 100) / 100; eff[who] = Math.round(((eff[who] || 0) + m) * 100) / 100;
+      (paths[who] = paths[who] || []).push(st.join(". ") + "." + (ml.length > 1 ? " " + ml.join(" percent x ") + " percent = " + m + " percent." : "") + (who !== hid ? " " + nm(hid) + " holds these shares as a nominee for " + nm(who) + "." : ""));
+    });
+  })("co", 100, [], []);
+  return { eff, shown, paths, unres };
+}
+function basisWhy2(b, p, T) {
+  const o = T.own, pct = o.pct[p.id];
+  if (b === "own") return `${p.name} holds ${pct} percent. The test is 20 percent or more, so this person is a beneficial owner. ${(o.paths[p.id] || [])[0] || ""}`;
+  if (b === "ctrl") return `${p.name} holds ${pct} percent, below 20, but controls the company by other means (a right to appoint directors, a proxy, a casting vote or a side letter). Control by other means can make a person a beneficial owner even below 20 percent.`;
+  if (b === "nom") return `${p.name} is a nominee. A nominee holds shares for someone else and is not the beneficial owner. The letter names the person behind.`;
+  if (b === "unk") return `${p.name} is shown as holding the shares, but the file does not settle who is really behind. The customer's own statement is not independent. A document naming the person is needed.`;
+  return `${p.name} holds ${pct} percent and nothing in the file gives control. Below 20 percent with no control means not a beneficial owner.`;
+}
+
+function makeCase2(d) {
+  const r = rng(d.seed), r2 = rng(d.seed ^ 0x5bd1e995), today = addDays("2027-03-15", d.seed % 60);
+  const dt = n => addDays(today, n), num = c => "XX-" + c + "-" + String(ri(r, 100000, 999999));
+  const amt = (lo, hi) => { let v = Math.round((lo + r2() * (hi - lo)) / 100) * 100; if (v % 50000 === 0) v += 300; return v; };
+  const people = [null], used = {};
+  for (let i = 1; i <= 5; i++) { let P, g = 0; do { P = makePerson(r, d.market, false); g++; } while ((used[P.first] || used[P.last]) && g < 40); used[P.first] = used[P.last] = 1; P.id = "p" + i; P.name = P.first + " " + P.mid + " " + P.last; P.role = i === 1 ? "Company president" : "Shareholder"; people.push(P); }
+  const word = pick(r2, CO_WORDS), trade = pick(r2, CO_TRADES), coFull = word + " " + trade[0] + " Corporation", coForm = word + " " + trade[0] + " Corp.";
+  const hws = HOLD_WORDS.slice().sort(() => r2() - 0.5), foreignH = d.shape === "layered" && d.v === 3;
+  const hn = [null, foreignH ? pick(r2, FHOLD_WORDS) + " Holdings Ltd (Valdera)" : hws[0] + " Holdings Inc.", hws[1] + " Holdings Inc."];
+  const otherCo = pick(r2, CO_WORDS.filter(x => x !== word)) + " Logistics Corporation";
+  const K = { p: people, n: i => people[i].name, h: i => hn[i], nominee: hws[2] + " Trust Services Inc.", trust: hws[3] + " Family Trust" };
+  const nm = id => id[0] === "p" ? people[+id[1]].name : id === "h1" ? hn[1] : id === "h2" ? hn[2] : id === "n1" ? K.nominee : id === "t1" ? K.trust : id;
+  const X = STORY2[d.shape][d.v](K)[d.risky ? "d" : "h"], nodes = JSON.parse(JSON.stringify(X.nodes)), nom = X.nom || null, noHold = X.noHold || [];
+  const regAddr = ri(r, 3, 88) + " " + pick(r2, STREETS) + ", Brgy. " + pick(r2, BARANGAYS) + ", " + pick(r2, CITIES);
+  const mk = (id, type, issuer, number, name, issued, address, note, extra, ppl, cps) => ({ id, type, issuer, number, name, dob: null, issued: issued || null, expiry: null, address: address || null, note, extra: extra || [], ppl: ppl || [], cps: cps || [] });
+  const isP = id => id[0] === "p", persons = a => Array.from(new Set(a.filter(isP))), corps = a => Array.from(new Set(a.filter(x => !isP(x))));
+  const officers = X.officers || [["President", "p1"]].concat(nodes.co.some(h => h[0] === "p2") ? [["Treasurer", "p2"]] : []);
+  const signer = people[+officers[0][1][1]], signTxt = signer.name + ", " + officers[0][0];
+  const subst = nom && nom.mode === "full" && isP(nom.holder) ? { [nom.holder]: nom.principal } : {};
+  const tr = traceOwn2(nodes, nm, subst), trueEff = Object.assign({}, tr.eff);
+
+  /* paper file */
+  const regIssued = dt(-ri(r, 1000, 3000)), docs = [];
+  docs.push(mk("reg", "Certificate of registration", "Corporate Registry Office (practice)", num("REG"), coFull, regIssued, regAddr, "Seal and signature are clear.", [["Company type", "Domestic stock corporation"], ["Primary purpose", trade[1]]]));
+  if (X.art !== false) docs.push(mk("art", "Articles of incorporation", "Corporate Registry Office (practice)", num("AOI"), coFull, regIssued, regAddr, "All pages are present and stamped.", [["Primary purpose", trade[1]], ["Authorised capital", money(Math.round(amt(2000000, 12000000) / 1000) * 1000)]]));
+  const gisHolders = nodes.co.map(h => h[0]);
+  docs.push(mk("gis", "General information sheet (officers and owners)", "Filed with the Corporate Registry Office (practice)", num("GIS"), coFull, dt(-(X.gisAge || ri(r, 20, 160))), regAddr, "Printing is even. The list is signed by the corporate secretary.",
+    officers.map(o => [o[0], nm(o[1])]).concat(nodes.co.map((h, i) => ["Shareholder " + (i + 1), nm(h[0]) + ", " + h[1] + " percent"])), persons(gisHolders.concat(officers.map(o => o[1]))), corps(gisHolders)));
+  ["h1", "h2"].forEach((hid, i) => {
+    if (!nodes[hid] || noHold.includes(hid)) return;
+    const frn = foreignH && hid === "h1";
+    docs.push(mk("hold" + (i + 1), "Holding company shareholder list", frn ? "Registry of Valdera (practice), certified copy" : nm(hid), num("HL"), nm(hid), dt(-ri(r, 30, 200)), null, frn ? "Certified true copy from the registry of Valdera. Stamp and signature are clear." : "Signed by the holding company's secretary.",
+      nodes[hid].map((h, j) => ["Shareholder " + (j + 1), nm(h[0]) + ", " + h[1] + " percent"]), persons(nodes[hid].map(h => h[0])), corps(nodes[hid].map(h => h[0]))));
+  });
+  /* persons named anywhere in the paper file */
+  let agr = null;
+  if (X.agr) {
+    const a = X.agr.kind, n1 = nm("p1"), cl = {
+      prefs: ["Shareholders' agreement", "Each holder has pre-emption rights on a sale of shares. One vote per share.", [1]],
+      appoint: ["Shareholders' agreement", n1 + " may appoint three of the five directors.", [1]],
+      casting: ["Shareholders' agreement", n1 + " holds the casting vote at board meetings and a veto over the annual budget.", [1]],
+      proxy_expired: ["Voting proxy", nm("p2") + " and " + nm("p3") + " appoint " + n1 + " to vote their shares at one named annual meeting.", [1, 2, 3]],
+      proxy: ["Voting proxy", nm("p2") + ", " + nm("p3") + " and " + nm("p4") + " appoint " + n1 + " to vote their shares on all matters until revoked.", [1, 2, 3, 4]],
+      veto_limited: ["Shareholders' agreement", n1 + " has a veto over a sale of the whole company. Otherwise one vote per share.", [1]],
+      sideletter: ["Side letter", n1 + " may remove any director and name the replacement.", [1]]
+    }[a];
+    const exp = a === "proxy_expired" ? dt(-ri(r, 400, 440)) : null, valid = a === "proxy_expired" ? fmtD(addDays(exp, 1)) : a === "proxy" ? "Until revoked" : null;
+    agr = mk("agr", cl[0], coFull, num("AG"), coFull, a === "proxy_expired" ? exp : dt(-ri(r, 100, 600)), null, "Signed by the parties. Signatures are clear.", [["Key clause", cl[1]]].concat(valid ? [["Valid until", valid]] : []), cl[2].map(i => "p" + i));
+    docs.push(agr);
+  }
+  let nomDoc = null;
+  if (nom && !(nom.mode === "none" && !nom.corp)) {
+    const holdTxt = nodes.co.filter(h => h[0] === nom.holder).map(h => h[1])[0] + " percent of " + coFull;
+    if (nom.mode === "full") nomDoc = mk("nom", "Nominee letter", nm(nom.holder), num("NL"), nm(nom.holder), dt(-ri(r, 20, 200)), null, "Signed by both sides. Signatures are clear.", [["Shares held", holdTxt], ["Held for", nm(nom.principal)], ["Principal's ID number", num("ID")], ["Principal's address", people[+nom.principal[1]].addr], ["Signed by", nm(nom.holder) + " and " + nm(nom.principal)]], [nom.principal].concat(isP(nom.holder) ? [nom.holder] : []), isP(nom.holder) ? [] : [nom.holder]);
+    else if (nom.mode === "none") nomDoc = mk("nom", "Nominee letter", nm(nom.holder), num("NL"), nm(nom.holder), dt(-ri(r, 20, 200)), null, "Signed by the nominee only.", [["Shares held", holdTxt], ["Held for", "\"A client\" (not named)"], ["Signed by", nm(nom.holder)]], [], [nom.holder]);
+    else nomDoc = mk("nom", "Trust letter", nm("p1"), num("TL"), nm("p1"), dt(-ri(r, 20, 200)), null, "Signed by the shareholder only.", [["Shares held", holdTxt], ["Held for", K.trust], ["Trustee, settlor and beneficiaries", "Not named"], ["Signed by", nm("p1")]], ["p1"], ["t1"]);
+    docs.push(nomDoc);
+  }
+  /* what the declaration says: by default the true owners, worked out from the true picture */
+  const persList = Array.from(new Set([].concat.apply([], docs.map(x => x.ppl)))).sort(), corpList = Array.from(new Set([].concat.apply([], docs.map(x => x.cps)))).sort();
+  const T = { outcome: X.outcome || "clear" }, own = { persons: [], pct: {}, basis: {}, eff: trueEff, paths: tr.paths, corps: [], bo: [] };
+  const ctrl = X.ctrl || [];
+  const baseOf = pid => { if (nom && nom.holder === pid) return nom.mode === "full" ? "nom" : "unk"; const e = own.pct[pid]; return e >= OWN_THRESHOLD ? "own" : ctrl.includes(pid) ? "ctrl" : "no"; };
+  /* the declaration is itself a document that names people: build the truth first, then the declaration */
+  const pre = persList.slice();
+  pre.forEach(pid => { own.pct[pid] = nom && nom.holder === pid ? (tr.shown[pid] || 0) : (trueEff[pid] || 0); });
+  pre.forEach(pid => { own.basis[pid] = baseOf(pid); });
+  Object.keys(trueEff).forEach(pid => { if (!own.pct.hasOwnProperty(pid) && persList.includes(pid)) own.pct[pid] = trueEff[pid]; });
+  const truthBO = Object.keys(trueEff).filter(pid => trueEff[pid] >= OWN_THRESHOLD || ctrl.includes(pid)).concat(ctrl.filter(c => !(c in trueEff))).filter((x, i, a) => a.indexOf(x) === i).sort();
+  const decl = X.bod || truthBO.filter(pid => !(nom && nom.mode !== "full" && pid === nom.holder)).map(pid => [pid, Math.round((trueEff[pid] || 0))]);
+  const bodRows = decl.map((x, i) => ["Declared owner " + (i + 1), nm(x[0]) + ", " + x[1] + " percent"]).concat([["Signed by", signTxt]]).concat(nom && nom.mode === "none" && !nom.corp ? [["Statement", nm(nom.holder) + " holds these shares on behalf of a relative."]] : []);
+  const bod = mk("bod", "Beneficial ownership declaration", coFull, num("BO"), coFull, dt(-ri(r, 3, 15)), null, "Signed. Signature is clear.", bodRows, persons(decl.map(x => x[0]).concat([signer.id])), corps(decl.map(x => x[0])));
+  docs.push(bod);
+  const tp = pick(r, [["Electric bill (business account)", "Dalisay Power Cooperative (practice)", "EB"], ["Water bill (business account)", "Marikit Water District (practice)", "WB"]]);
+  docs.push(mk("poa", tp[0], tp[1], num(tp[2]), X.poaOther ? otherCo : coFull, dt(-ri(r, 10, 50)), regAddr, "Scan is clear. The address block is easy to read."));
+  /* recompute persons now that the declaration is in the file */
+  const persAll = Array.from(new Set([].concat.apply([], docs.map(x => x.ppl)))).sort(), corpAll = Array.from(new Set([].concat.apply([], docs.map(x => x.cps)))).sort();
+  persAll.forEach(pid => { if (!(pid in own.pct)) { own.pct[pid] = nom && nom.holder === pid ? (tr.shown[pid] || 0) : (trueEff[pid] || 0); } own.basis[pid] = baseOf(pid); });
+  own.persons = persAll.map(pid => ({ id: pid, name: nm(pid) }));
+  own.bo = persAll.filter(pid => own.basis[pid] === "own" || own.basis[pid] === "ctrl");
+  own.corps = corpAll.map(cid => ({ id: cid, name: nm(cid), state: (cid[0] === "h" && nodes[cid] && !noHold.includes(cid)) || (cid === "n1" && nodes.n1 && nom && nom.mode === "full") ? "found" : "missing" }));
+  own.trueBo = truthBO;
+
+  /* form */
+  const prod = pick(r, PRODS2), chan = pick(r, CHANS2), cap = Math.round(amt(1000000, 9000000) / 1000) * 1000 + 300, expc = amt(300000, 2500000), funds = trade[2];
+  const reg = docs.find(x => x.id === "reg"), poa = docs.find(x => x.id === "poa"), gis = docs.find(x => x.id === "gis");
+  const form = [["Company name as written on the form", X.cnameFmt ? coForm : coFull], ["Registration number", reg.number], ["Company type", "Domestic stock corporation"], ["Registered address", regAddr], ["Nature of business", trade[1]], ["Authorised signatory", signTxt], ["Beneficial owners", "See the declaration in the file"], ["Declared paid-up capital", money(cap)], ["Expected monthly credits", money(expc)], ["Main source of funds", funds], ["Purpose of the account", "Operating account for the business"], ["Product requested", prod[0]], ["Channel", chan[0]]];
+
+  /* screening hits: one story hit, or sometimes a weak false match on the president */
+  const hits = [], tH = {}, ident = pid => { const P = people[+pid[1]]; return { dob: P.dob, nat: P.natName, place: P.city, role: P.role }; }, ent = P => (P.last + ", " + P.first + " " + P.mid).toUpperCase();
+  const mkHit = (pid, h) => {
+    const P = people[+pid[1]], dif = h.diff || [], other = pick(r2, CITIES.filter(c => c !== P.city)), shift = k => fmtD((parseInt(P.dob.slice(0, 4), 10) + k) + P.dob.slice(4));
+    return { id: "h1", pid, who: P.name, matched: ent(P), list: h.list, strength: h.strength, dob: dif.includes("dob") ? shift(-ri(r2, 12, 27)) : fmtD(P.dob), nat: dif.includes("nat") ? "Orsolian" : P.natName, place: dif.includes("place") ? other : P.city, role: h.role, src: h.src, note: h.note, ident: ident(pid) };
+  };
+  if (X.hit) { hits.push(mkHit(X.hit.on, X.hit)); tH.h1 = { disp: X.hit.disp, diff: X.hit.diff || [] }; }
+  else if (r2() < 0.4) { hits.push(mkHit("p1", { list: "PEP list", strength: "Weak", diff: ["dob", "nat"], role: pick(r2, ["Retired teacher", "Port inspector", "Farm cooperative officer"]), src: "Practice PEP list, entry " + ri(r2, 100, 799), note: "Weak name match only." })); tH.h1 = { disp: "false", diff: ["dob", "nat"] }; }
+
+  /* truth model */
+  T.dec = { clear: ["approve_add"], cond: ["approve_cond"], verify: ["hold"], edd: ["edd"], decline: ["decline"] }[T.outcome]; T.alt = [];
+  T.esc = T.outcome === "edd" || T.outcome === "decline"; T.rddOk = false; T.noRate = T.outcome === "decline";
+  const declSet = decl.map(x => x[0]).sort().join(","), boSet = own.bo.slice().sort().join(",");
+  const frm = { cname: X.cnameFmt ? "format" : "agree", addr: X.poaOther ? "conflict" : "agree", bo: declSet === boSet ? "agree" : "conflict", sig: "agree" };
+  T.f = Object.assign(frm, X.f || {});
+  const names = ids => ids.map(nm).join(", ");
+  T.fw = {
+    cname: T.f.cname === "format" ? "The same company is written two ways (\"Corp.\" and \"Corporation\"). The registration number is the same." : "The company name and number are the same on the form, the certificate, the articles and the shareholder list.",
+    addr: T.f.addr === "conflict" ? "The business bill is in the name of another company. It does not show this company at the address." : "The registered address is on the certificate and the bill is in the company's own name, dated within 3 months.",
+    bo: T.f.bo === "agree" ? "The declaration names the same people you traced: " + names(own.bo) + "." : "The declaration names " + (declSet ? names(decl.map(x => x[0])) : "nobody") + ". The people the file shows at 20 percent or more, or in control, are " + (own.bo.length ? names(own.bo) : "not yet clear from the file") + ".",
+    sig: "The authorised signatory is an officer on the general information sheet."
+  };
+  T.docDec = {}; T.docWhy = {};
+  const bad = Object.assign({}, X.bad || {});
+  if (X.poaOther) bad.poa = "The bill is in the name of another company. Proof of business address must be in the company's own name.";
+  if (T.f.bo === "conflict") bad.bod = bad.bod || (nom && nom.mode === "none" && !nom.corp ? "The declaration says the shares are held for someone and names no one. It does not name the real owner." : "The declaration does not match the owners and controllers the file shows.");
+  if (nom && nom.mode !== "full" && nomDoc) bad.nom = nom.mode === "trust" ? "The letter names a trust and no person. A trust is not a beneficial owner." : "The letter names no person. It says only \"a client\".";
+  docs.forEach(x => { const b = bad[x.id]; T.docDec[x.id] = b ? ["more", "rej"] : ["acc"]; T.docWhy[x.id] = b || "Nothing in this document conflicts with the file or the desk rules."; });
+  T.hits = tH; T.req = X.req || [];
+  const cr = k => COUNTRY_RISK[k] || "L", worst = "LMH"[Math.max.apply(null, [0].concat(persAll.map(pid => "LMH".indexOf(cr(people[+pid[1]].natCountry)))))];
+  T.fac = Object.assign({ c_type: ["L"], c_own: ["L"], c_pep: ["L"], g_res: ["L"], g_nat: [worst], g_funds: ["L"], p_prod: [prod[1]], ch_chan: [chan[1]] }, X.fac || {});
+  const lo = Math.max.apply(null, Object.values(T.fac).map(a => Math.min.apply(null, a.map(x => "LMH".indexOf(x))))), hi = Math.max.apply(null, Object.values(T.fac).map(a => Math.max.apply(null, a.map(x => "LMH".indexOf(x)))));
+  T.band = BANDS.slice(lo, hi + 1);
+  T.cap = cap; T.expected = expc; T.text = X.text; T.own = own; T.flag = !!X.flag; T.mustOpen = docs.map(x => x.id);
+
+  /* concealer rows */
+  const decTxt = decl.map(x => nm(x[0]) + ", " + x[1] + " percent").join("; ");
+  const boTrue = truthBO.map(pid => nm(pid) + ((trueEff[pid] || 0) >= OWN_THRESHOLD ? " " + trueEff[pid] + " percent" + ((tr.paths[pid] || [""])[0].includes(" x ") ? " (through a holding company)" : (nom && nom.mode === "full" && tr.paths[pid] ? " (behind a nominee)" : "")) : " (controls by other means, " + (trueEff[pid] || 0) + " percent)")).join("; ");
+  const paper = {
+    cname: "Form: " + form[0][1] + ". Certificate: " + coFull + ". Shareholder list: " + coFull + ".",
+    addr: "Certificate: " + regAddr + ". " + poa.type + ": " + poa.address + ", in the name of " + poa.name + ", dated " + fmtD(poa.issued) + ".",
+    own: "Shareholder list dated " + fmtD(gis.issued) + ": " + nodes.co.map(h => nm(h[0]) + " " + h[1] + " percent").join("; ") + ".",
+    bo: "Declaration: " + decTxt + "." + (nom && nom.mode === "none" && !nom.corp ? " It adds that " + nm(nom.holder) + " holds the shares on behalf of a relative." : ""),
+    ctrl: agr ? agr.type + " in the file: " + agr.extra[0][1] : "No agreement or control document in the file.",
+    screen: "Screening returned: " + (hits.length ? hits.map(h => h.list + " (" + h.strength + ")").join("; ") : "no hits") + "."
+  };
+  const trueDef = {
+    cname: "Same company. The name agrees everywhere.", addr: "The company operates at the registered address.", own: "The shares are held as listed.", bo: "Beneficial owners: " + (boTrue || "none") + ".",
+    ctrl: "Nobody controls the company by other means.", screen: hits.length ? "Any hits belong to other people. There is no true match." : "No hits and no true match."
+  };
+  const secDef = { cname: "ch3-docs", addr: "ch3-docs", own: "ch3-trace", bo: "ch3-trace", ctrl: "ch3-control", screen: "ch4-compare" };
+  const pic = ROWDEFS2.map(rd => { const k = rd[0], g = X.gap && X.gap[k], o = X.odd && X.odd[k];
+    return { key: k, type: k, label: rd[1], paper: paper[k], tr: g ? g.t : o ? o.t : trueDef[k], kind: g ? "gap" : o ? "odd" : "match", rec: g ? g.rec : o ? o.rec : [], why: (g || o) ? (g || o).why : "Nothing to expose in this field.", sec: secDef[k] }; });
+
+  return {
+    id: d.id, desk: "d2", shape: d.shape, v: d.v, risky: d.risky, level: d.level, today, queue: { due: d.due, age: d.age },
+    cust: { name: coFull, caseType: "New business (KYB)", type: "Company", custId: "C-" + String(ri(r, 100000, 999999)), onboard: today, purpose: "Operating account for the business", product: prod[0], channel: chan[0], prior: "None (new customer)", priorCases: 0, reports: 0 },
+    form, rules: ["The certificate of registration and the articles must agree on the company name and number.", "The shareholder list must be dated within the last 12 months.", "A beneficial owner is a person (not a company, trust or nominee) who owns 20 percent or more, directly or through other companies, or who controls the company by other means. Multiply down the chain.", "Proof of business address must be in the company's own name and dated within the last 3 months.", "If two documents disagree, ask for a document from an independent source. The customer's own note does not settle it.", "Approve with conditions only when ownership and identity are settled and one named document is still to come. If ownership is not settled, hold instead.", COUNTRY_RULE, ESC_RULE],
+    docs, hits, ident: null, screenWho: "the company, its owners and its officers", screenNote: "Only people you have found in documents you opened are screened.", formVals: { cap, expected: expc }, truth: T, pic, own
   };
 }
 
 /* ===== desk1.js: Desk 1 (Individual onboarding, CDD). Tasks, findings panel, judge, answer key. Separate state keys: kycdesk.v1.d1.* ===== */
 const D1_FIELDS = [["name", "Name (form, IDs and letters)"], ["dob", "Date of birth (form and IDs)"], ["addr", "Address (form, IDs, proof of address and whose name is on it)"], ["emp", "Employer (form against the employer letter)"]];
-const D1_FIELD_OPTS = [["agree", "Agree"], ["format", "Format difference only"], ["conflict", "Real conflict or not supported"], ["na", "No document to compare"]];
+const D1_FIELD_OPTS = D_FIELD_OPTS;
 const D1_OCC_OPTS = [["fit", "Fits"], ["nofit_expl", "Does not fit, a document explains it"], ["nofit", "Does not fit, no document explains it"], ["unclear", "Cannot tell yet"]];
-const IDENT_RE = { dob: /birth|dob|born|\bage\b/i, nat: /national|citizen|filipino|valder|karnes|orsol/i, place: /place|city|town|address|resid|province|lives|location|barangay/i, role: /role|occupation|job|position|employer|works?\b|profession/i };
-const IDENT_NAME = { dob: "date of birth", nat: "nationality", place: "place", role: "role" };
-const FACT_RE = /id\b|licen[cs]e|passport|document|birth|dob|name|address|bill|letter|payslip|income|expir|screen|hit|match|identifier|lease|record|certificate|nationalit|occupation|employer|salary|credits|activity|registry|date|proof|evidence/i;
-const DOCFACT_RE = /document|licen[cs]e|passport|birth|dob|expir|bill|letter|payslip|identifier|lease|record|registry|certificate|screen|hit|list entry|income|proof|evidence|credits|activity|form|date|address/i;
-const SINGLE_RE = /nationalit|foreign|filipino|amount|large|big sum|occupation|job|student|unemployed/i;
-const GENERIC_RE = /^\W*(looks?\s+fine|seems?\s+(ok|fine)|ok(ay)?|fine|all\s+good|no\s+issues?|good|approved?|trust|nothing\s+wrong)\W*$/i;
-const MITIG_RE = /document|letter|record|payslip|statement|registry|id\b|passport|licen[cs]e|certificate|lease|bill|evidence|proof/i;
 
 DESKS.d1 = {
   id: "d1", prefix: "D1", name: DESK_META.d1.name, shapes: ["clean", "mismatch", "occupation", "hit"], hbMain: "ch1", hbConceal: "ch7", hbConcealRead: [{ sec: "ch7-intro" }],
@@ -1080,7 +1556,7 @@ DESKS.d1 = {
     { id: "p_prod", g: "product", label: "Product requested" }, { id: "ch_chan", g: "channel", label: "Delivery channel" }
   ],
   figLabels: { income: "declared monthly income", expected: "expected monthly credits", occFit: "occupation fit", f_name: "name comparison", f_dob: "date of birth comparison", f_addr: "address comparison", f_emp: "employer comparison" },
-  makeCase: makeCase1,
+  makeCase: makeCase1, extraPanel: escPanel,
   findings(c, w) {
     return `<label for="${bid("fig.income")}">Declared monthly income (PHP)</label>${num("fig.income", w)}
 <label for="${bid("fig.expected")}">Expected monthly credits (PHP)</label>${num("fig.expected", w)}
@@ -1100,6 +1576,7 @@ DESKS.d1 = {
     if (!allRated(c, w)) t.push("Risk factors not all picked");
     if (!w.dec) t.push("Decision not chosen"); if (!(w.reason || "").trim()) t.push("Reason not typed");
     if (w.dec === "hold" && !D.requests.some(r => w.req[r.id])) t.push("No documents named for the hold");
+    escTodo(w, t);
     if (!(w.note || "").trim()) t.push("Case note empty");
     return t;
   },
@@ -1121,14 +1598,6 @@ DESKS.d1 = {
   key(c) { return key1(c); }
 };
 
-function identNamed(text) { return Object.keys(IDENT_RE).filter(k => IDENT_RE[k].test(text || "")); }
-function hitWhy(c, h, th) {
-  const lab = th.diff.map(k => IDENT_NAME[k]);
-  if (th.disp === "false") return `It differs from the customer on ${lab.join(", ")}. List entry: date of birth ${h.dob}, nationality ${h.nat}, place ${h.place}, role ${h.role}. Customer: ${fmtD(c.ident.dob)}, ${c.ident.nat}, ${c.ident.place}, ${c.ident.role}.`;
-  if (th.disp === "possible") return `The entry does not give enough to separate the customer from it (date of birth ${h.dob}, role ${h.role}). Nothing clears it and nothing confirms it. Record a possible match and get more detail.`;
-  return `Date of birth, nationality and place match the list entry (${h.dob}, ${h.nat}, ${h.place}). Matching identifiers confirm it; a role difference alone does not clear it.`;
-}
-const HITDEC_EXPECT = { false: "False match", possible: "Possible match (needs more info)", true: "True match (escalate)" };
 function facWhy(c, id, allowed) {
   if (id === "ch_chan") return `Channel on this case: ${c.cust.channel}. ` + (allowed[0] === "M" ? "A fully digital channel with no video check is a step up in channel risk." : "Face to face and assisted channels are Low here.");
   if (id === "g_nat" || id === "g_res") return COUNTRY_RULE;
@@ -1137,111 +1606,35 @@ function facWhy(c, id, allowed) {
   return "Nothing in the file raises this factor.";
 }
 function judge1(c, w, D) {
-  const T = c.truth, G = [], ST = [], rows = [], N = [], secs = [];
-  const gap = (tag, field, expected, did, why, sec) => { G.push({ tag, field, expected, did, why, sec }); if (sec && !secs.includes(sec)) secs.push(sec); };
-  /* documents */
-  let docOk = 0;
-  c.docs.forEach(doc => {
-    const dw = w.docs[doc.id] || {}, dec = dw.dec || "", okSet = T.docDec[doc.id], exp = okSet.map(x => decName(DOC_DEC, x)).join(" or ");
-    let did, ok = false;
-    if (!dec) { did = dw.opened ? "Opened, no decision" : "Not opened, no decision"; gap("doc-" + doc.id, doc.type + ": decision", exp, did, T.docWhy[doc.id] + " Every document needs a decision.", "ch1-check"); }
-    else if (!okSet.includes(dec)) { did = decName(DOC_DEC, dec); gap("doc-" + doc.id, doc.type + ": decision", exp, did, T.docWhy[doc.id], "ch1-check"); }
-    else { did = decName(DOC_DEC, dec); ok = true; docOk++; if (!(dw.reason || "").trim()) gap("docreason-" + doc.id, doc.type + ": reason", "A typed reason", "Reason left empty", "A decision on a document needs a written reason in the file.", "ch0-reason"); }
-    rows.push({ field: doc.type + " decision", expected: exp, did: did || "None", ok });
-  });
-  if (docOk === c.docs.length) ST.push(`All ${docOk} document decisions match the key.`); else if (docOk * 2 >= c.docs.length) ST.push(`${docOk} of ${c.docs.length} document decisions match the key.`);
-  /* field comparison */
-  let fOk = 0;
-  D1_FIELDS.forEach(f => {
-    const k = f[0], exp = T.f[k], got = w.fig["f_" + k] || "", ok = exp === "na" ? (got === "" || got === "na" || got === "agree") : got === exp;
-    const expTxt = decName(D1_FIELD_OPTS, exp) + ". " + T.fw[k];
-    if (ok) fOk++; else gap("fields-" + k, f[1], expTxt, got ? decName(D1_FIELD_OPTS, got) : "Not assessed",
-      !got ? "The comparison was never recorded. Mismatches are how many cases are solved." : exp === "conflict" ? "A real difference was not called a conflict. A mismatch needs a verifying document request, not a guess." : exp === "format" || exp === "agree" ? "Raising a format difference as a real conflict sends a clean file to hold." : "There was nothing to compare.", exp === "format" ? "ch1-example" : "ch1-check");
-    rows.push({ field: "Field: " + f[1], expected: decName(D1_FIELD_OPTS, exp), did: got ? decName(D1_FIELD_OPTS, got) : "Not assessed", ok });
-  });
-  if (fOk === 4) ST.push("All four field comparisons match the key."); else if (fOk >= 2) ST.push(`${fOk} of 4 field comparisons match the key.`);
-  /* figures and occupation fit */
-  [["income", "Declared monthly income", T.income], ["expected", "Expected monthly credits", T.expected]].forEach(x => {
-    const got = w.fig[x[0]], ok = got !== undefined && got !== "" && Math.abs(Number(got) - x[2]) <= 1;
-    const did = got === undefined || got === "" ? "Not recorded" : money(got);
-    if (!ok) gap("fig-" + x[0], x[1], money(x[2]) + " (as written on the form)", did, "Record expected activity exactly as the customer declared it. Later review compares the account against this figure.", "ch1-cdd");
-    rows.push({ field: x[1], expected: money(x[2]), did, ok });
-  });
+  const T = c.truth, J = jNew();
+  jDocs(J, c, w, T, "ch1-check");
+  jFields(J, w, T, D1_FIELDS, D1_FIELD_OPTS, { format: "ch1-example", check: "ch1-check" });
+  jFigs(J, w, [["income", "Declared monthly income", T.income], ["expected", "Expected monthly credits", T.expected]], "Record expected activity exactly as the customer declared it. Later review compares the account against this figure.", "ch1-cdd");
   { const exp = T.occFit, got = w.fig.occFit || "", ok = exp === got;
-    if (!ok) gap("occ", "Occupation against expected activity", decName(D1_OCC_OPTS, exp), got ? decName(D1_OCC_OPTS, got) : "Not assessed", exp === "fit" ? "Income and expected credits are close. Calling a fitting file odd adds work with no reason." : exp === "nofit_expl" ? "The activity is far above the pay, and a document in the file explains it. Name that document." : "The expected credits are far above the declared income and no independent document explains the gap. Never decide on occupation alone, but do not skip the question.", "ch1-cdd");
-    else ST.push("Occupation fit judged correctly: " + decName(D1_OCC_OPTS, exp) + ".");
-    rows.push({ field: "Occupation fit", expected: decName(D1_OCC_OPTS, exp), did: got ? decName(D1_OCC_OPTS, got) : "Not assessed", ok }); }
-  /* screening */
-  let hOk = 0;
-  if (!w.screen.run) { gap("screen", "Screening", "Run screening on the customer name", "Never run", "Without screening nothing is cleared or escalated. A file cannot be approved unscreened.", "ch4-screening"); rows.push({ field: "Screening run", expected: "Run", did: "Never run", ok: false }); }
-  else if (!c.hits.length) { ST.push("Screening run. No hits were returned, nothing to dispose."); rows.push({ field: "Screening run", expected: "Run", did: "Run", ok: true }); }
-  c.hits.forEach(h => {
-    const hw = w.hits[h.id] || {}, th = T.hits[h.id], dec = hw.dec || "", reason = hw.reason || "", ok = dec === th.disp;
-    if (w.screen.run) {
-      if (!dec) gap("hit-" + h.id, "Hit: " + h.matched + " (" + h.list + ")", HITDEC_EXPECT[th.disp], "No disposition", hitWhy(c, h, th), "ch4-compare");
-      else if (!ok) gap("hit-" + h.id, "Hit: " + h.matched + " (" + h.list + ")", HITDEC_EXPECT[th.disp], decName(HIT_DEC, dec), hitWhy(c, h, th), "ch4-compare");
-      else {
-        const named = identNamed(reason);
-        if (!named.length) gap("hitreason-" + h.id, "Hit reason: " + h.matched, "A reason that names the identifiers compared (date of birth, nationality, place, role)", reason.trim() ? `"${reason.trim()}"` : "Reason left empty", "A hit is cleared only by comparing named identifiers. A reason without them cannot be checked later.", "ch4-compare");
-        else if (th.disp === "false" && !th.diff.some(k => named.includes(k))) gap("hitreason-" + h.id, "Hit reason: " + h.matched, "Name an identifier that separates the customer from the entry: " + th.diff.map(k => IDENT_NAME[k]).join(", "), "You named: " + named.map(k => IDENT_NAME[k]).join(", "), "The identifiers you named do not separate the customer from the entry. Clearing on a matching identifier proves nothing.", "ch4-compare");
-        else { hOk++; ST.push(`Hit "${h.matched}" disposed correctly, with identifiers named (${named.map(k => IDENT_NAME[k]).join(", ")}).`); }
-      }
-      rows.push({ field: "Hit: " + h.matched, expected: HITDEC_EXPECT[th.disp], did: dec ? decName(HIT_DEC, dec) : "No disposition", ok });
-    }
-  });
-  /* risk factors and band */
-  const ownBand = bandOf(c, w);
-  if (!T.noRate) {
-    let fk = 0, nf = 0;
-    DESKS.d1.factors.forEach(f => {
-      if (f.na) return; nf++; const got = w.factors[f.id], al = T.fac[f.id], ok = !!got && al.includes(got);
-      if (ok) fk++; else gap("factor-" + f.id, "Risk factor: " + f.label, al.map(x => LVL[x]).join(" or "), got ? LVL[got] : "Not picked", facWhy(c, f.id, al), "ch2-rating");
-      rows.push({ field: "Risk factor: " + f.label, expected: al.map(x => LVL[x]).join(" or "), did: got ? LVL[got] : "Not picked", ok });
-    });
-    if (fk === nf) ST.push("All risk factors match the key."); else if (fk >= nf - 2 && fk) ST.push(`${fk} of ${nf} risk factors match the key.`);
-    const bok = !!ownBand && T.band.includes(ownBand);
-    if (!bok) gap("band", "Final band", T.band.join(" or "), ownBand || "No band", "The highest single factor sets the band unless a documented reason says otherwise.", "ch2-rating");
-    rows.push({ field: "Final band", expected: T.band.join(" or "), did: ownBand || "No band", ok: bok });
-  }
-  if (w.ov.band) {
-    const rs = (w.ov.reason || "").trim(), words = rs.split(/\s+/).filter(Boolean).length, sug = suggestBand(c, w), lower = BANDS.indexOf(w.ov.band) < BANDS.indexOf(sug);
-    if (rs.length < 25 || words < 5 || GENERIC_RE.test(rs)) gap("override", "Band override reason", "A typed reason that names the record or fact behind a different band", rs ? `"${rs}"` : "Empty", "An override with no rationale is a standard audit finding.", "ch2-override");
-    else if (lower && !MITIG_RE.test(rs)) gap("override", "Band override reason", "A reason that names the record that lowers the band", `"${rs}"`, "Lowering a band needs a named mitigating record. Lowering it to avoid work shows in the audit trail.", "ch2-override");
-    else ST.push("Your band override carried a typed reason that names a fact.");
-  }
+    if (!ok) J.gap("occ", "Occupation against expected activity", decName(D1_OCC_OPTS, exp), got ? decName(D1_OCC_OPTS, got) : "Not assessed", exp === "fit" ? "Income and expected credits are close. Calling a fitting file odd adds work with no reason." : exp === "nofit_expl" ? "The activity is far above the pay, and a document in the file explains it. Name that document." : "The expected credits are far above the declared income and no independent document explains the gap. Never decide on occupation alone, but do not skip the question.", "ch1-cdd");
+    else J.ST.push("Occupation fit judged correctly: " + decName(D1_OCC_OPTS, exp) + ".");
+    J.rows.push({ field: "Occupation fit", expected: decName(D1_OCC_OPTS, exp), did: got ? decName(D1_OCC_OPTS, got) : "Not assessed", ok }); }
+  jHits(J, c, w, T);
+  jFactors(J, c, w, T, D, facWhy);
+  jOverride(J, c, w);
   /* decision */
   const sel1 = w.dec, dl = id => (D.decisions.find(x => x.id === id) || {}).label, expD = T.dec.map(dl).join(" or ");
   const DWHY = { clear: "The file is clear, or a document in it explains the oddity. Holding or escalating it adds no protection.", verify: "An unresolved mismatch or gap needs a verifying document request, not a guess. Approving it, or declining it without evidence, is wrong.", decline: "The file shows signs of alteration, or a true list match. Compliance acts on it. Analysts escalate and do not tell the customer why.", edd: "A true PEP match changes how hard you look, not what you conclude. It needs enhanced due diligence and senior approval." };
-  if (!sel1) gap("dec", "Decision", expD, "No decision", DWHY[T.outcome], "ch2-levels");
-  else if (T.dec.includes(sel1)) ST.push(`Decision matches the key: ${dl(sel1)}.`);
-  else if (T.alt.includes(sel1)) ST.push(`Decision "${dl(sel1)}" is acceptable. The file already shows signs of alteration, so "${expD}" was the stronger step.`);
+  if (!sel1) J.gap("dec", "Decision", expD, "No decision", DWHY[T.outcome], "ch2-levels");
+  else if (T.dec.includes(sel1)) J.ST.push(`Decision matches the key: ${dl(sel1)}.`);
+  else if (T.alt.includes(sel1)) J.ST.push(`Decision "${dl(sel1)}" is acceptable. The file already shows signs of alteration, so "${expD}" was the stronger step.`);
   else if (sel1 === "approve_rdd" && !T.rddOk && T.dec.includes("approve_add")) {
     const nl = Object.keys(T.fac).filter(k => !(T.fac[k].length === 1 && T.fac[k][0] === "L")).map(k => (D.factors.find(f => f.id === k) || {}).label);
-    gap("rdd", "Reduced due diligence rule", "Average due diligence. Reduced is allowed only if every factor is Low and screening is clean.", "Approve at reduced due diligence", `Factor not Low: ${nl.join(", ")}. Use average due diligence.`, "ch2-levels");
-  } else gap("dec", "Decision", expD, dl(sel1), DWHY[T.outcome], "ch2-levels");
-  if (sel1 === "approve_rdd" && T.rddOk === false && !G.some(g => g.tag === "rdd") && !T.dec.includes("approve_rdd") && T.outcome !== "clear") { /* already named as a decision gap */ }
-  /* requests */
-  if (sel1 === "hold" && T.req.length) {
-    const names = ids => ids.map(i => (D.requests.find(r => r.id === i) || {}).label).join(" or ");
-    T.req.forEach((grp, i) => { if (grp.some(x => w.req[x])) ST.push(`You named a document that settles it: ${grp.filter(x => w.req[x]).map(x => (D.requests.find(r => r.id === x) || {}).label).join("; ")}.`); else gap("req-" + i, "Documents requested", names(grp), D.requests.filter(r => w.req[r.id]).map(r => r.label).join("; ") || "No document named", "A hold must name the verifying document that would settle the difference.", "ch1-check"); });
-    if (w.req.r_selfletter) gap("req-self", "Customer's own note requested", "A document from an independent source", "You ticked the customer's own note", "Desk rule 3: the customer's own note does not settle a difference between documents.", "ch1-check");
-  }
-  /* reason, single fact, note */
-  const rsn = (w.reason || "").trim();
-  if (w.dec) {
-    if (rsn.length < 20 || GENERIC_RE.test(rsn) || !FACT_RE.test(rsn)) gap("reason", "Decision reason", "A reason that names the fact or record behind the decision", rsn ? `"${rsn}"` : "Empty", "Every decision needs a written reason. \"Looks fine\" is not a reason an auditor can test.", "ch0-reason");
-    else ST.push("Your decision reason names a fact or record.");
-    if (SINGLE_RE.test(rsn) && !DOCFACT_RE.test(rsn.replace(SINGLE_RE, ""))) gap("single", "Reason rests on one fact", "A reason that cites a document or an identifier, not nationality, amount or occupation alone", `"${rsn}"`, "Never decide on nationality, amount or occupation alone.", "ch1-mistakes");
-  }
-  if ((w.note || "").trim().length < 40) gap("note", "Case note", "What I checked, what I found, what I decided, why", w.note ? `"${w.note.trim()}"` : "Empty", "The note is what the next person reads. Four short parts are enough.", "ch0-reason"); else ST.push("You wrote a case note for the file.");
-  /* tasks against evidence */
-  const tasks = D.tasks.map(t => { const ev = D.evidence(t.id, c, w), m = w.tasks[t.id] || "not", flag = m === "done" && !ev; if (flag) gap("task-" + t.id, "Task: " + t.name, "Done only after the work is recorded", "Marked Done with no work recorded", "A task marked Done without evidence in the file is treated as not done.", "ch0-flow"); return { name: t.name, marked: stName(m), note: ev ? "Work recorded for this task." : "No work recorded for this task.", flag }; });
-  /* audit trail findings */
-  c.docs.forEach(d => { if (!(w.docs[d.id] && w.docs[d.id].opened)) N.push(`You never opened the ${d.type}${d.id === "id2" ? " (the second ID)" : ""}${T.docDec[d.id][0] !== "acc" || d.id === "sup" || d.id === "id2" ? ". It holds a record that bears on the decision" : ""}.`); });
-  if (!w.screen.run) N.push("You never ran screening.");
-  if (w.ov.band) N.push("You overrode the suggested band. The audit trail records it with the time.");
-  const secList = secs.length ? secs : ["ch1-check", "ch2-rating", "ch4-compare"];
-  return { strong: ST, gaps: G, rows, tasks, auditNotes: N, truthText: T.text, read: secList.map(s => ({ sec: s })) };
+    J.gap("rdd", "Reduced due diligence rule", "Average due diligence. Reduced is allowed only if every factor is Low and screening is clean.", "Approve at reduced due diligence", `Factor not Low: ${nl.join(", ")}. Use average due diligence.`, "ch2-levels");
+  } else J.gap("dec", "Decision", expD, dl(sel1), DWHY[T.outcome], "ch2-levels");
+  jReqs(J, w, T, D, sel1 === "hold", "ch1-check");
+  jEsc(J, c, w, T);
+  jReasonNote(J, w, "ch1-mistakes");
+  const tasks = jTasks(J, c, w, D);
+  c.docs.forEach(d => { if (!(w.docs[d.id] && w.docs[d.id].opened)) J.N.push(`You never opened the ${d.type}${d.id === "id2" ? " (the second ID)" : ""}${T.docDec[d.id][0] !== "acc" || d.id === "sup" || d.id === "id2" ? ". It holds a record that bears on the decision" : ""}.`); });
+  if (!w.screen.run) J.N.push("You never ran screening.");
+  if (w.ov.band) J.N.push("You overrode the suggested band. The audit trail records it with the time.");
+  return jDone(J, T, { tasks, read: (J.secs.length ? J.secs : ["ch1-check", "ch2-rating", "ch4-compare"]).map(s => ({ sec: s })) });
 }
 function key1(c) {
   const T = c.truth, D = DESKS.d1, dl = id => (D.decisions.find(x => x.id === id) || {}).label;
@@ -1255,6 +1648,183 @@ ${T.req.length ? `<tr><th>Documents to request</th><td>${T.req.map(g => g.map(hl
 <tr><th>Documents</th><td>${c.docs.map(d => `${esc(d.type)}: ${T.docDec[d.id].map(x => decName(DOC_DEC, x)).join(" or ")}. ${esc(T.docWhy[d.id])}`).join("<br>")}</td></tr>
 <tr><th>Screening</th><td>${c.hits.length ? c.hits.map(h => `${esc(h.matched)}: ${esc(HITDEC_EXPECT[T.hits[h.id].disp])}. ${esc(hitWhy(c, h, T.hits[h.id]))}`).join("<br>") : "No hits."}</td></tr>
 <tr><th>Figures</th><td>Income ${money(T.income)}. Expected credits ${money(T.expected)}. Occupation fit: ${esc(decName(D1_OCC_OPTS, T.occFit))}.</td></tr></tbody></table>`;
+}
+
+/* ===== desk2.js: Desk 2 (Business onboarding, KYB and ownership). Tasks, Ownership tab, findings panel, judge, answer key. Separate state keys: kycdesk.v1.d2.* ===== */
+const D2_FIELDS = [["cname", "Company name (form, certificate, articles, shareholder list)"], ["addr", "Registered address against the business proof of address"], ["bo", "Owners the declaration names against the owners you traced"], ["sig", "Signatory on the form against the officers on the general information sheet"]];
+const opened2 = (w, id) => !!(w.docs[id] && w.docs[id].opened);
+const found2 = (c, w, pid) => c.docs.some(d => opened2(w, d.id) && d.ppl.includes(pid));
+const foundC2 = (c, w, cid) => c.docs.some(d => opened2(w, d.id) && d.cps.includes(cid));
+const peopleFound2 = (c, w) => c.own.persons.filter(p => found2(c, w, p.id));
+const corpsFound2 = (c, w) => c.own.corps.filter(x => foundC2(c, w, x.id));
+const ownGot = (w, id) => (w.own && w.own[id]) || {};
+const filled = v => v !== undefined && v !== "" && v !== null && !isNaN(Number(v));
+
+DESKS.d2 = {
+  id: "d2", prefix: "D2", name: DESK_META.d2.name, shapes: ["simple", "layered", "control", "nominee"], hbMain: "ch3", hbConceal: "ch7", hbConcealRead: [{ sec: "ch7-intro" }],
+  tabs: ["profile", "documents", "ownership", "screening", "risk", "notes"], records: REC2, requests: REQ2,
+  tasks: [
+    { id: "reg", name: "Check registration papers" },
+    { id: "own", name: "Read the ownership table", needs: ["reg"] },
+    { id: "trace", name: "Work out who owns 20 percent or more (directly or through other companies)", needs: ["own"] },
+    { id: "ctrl", name: "Check who controls the company by other means", needs: ["trace"] },
+    { id: "verify", name: "Verify the people found", needs: ["ctrl"] },
+    { id: "screen", name: "Screen company and people" },
+    { id: "rate", name: "Rate risk", needs: ["verify", "screen"] },
+    { id: "decide", name: "Decide", needs: ["rate"] }
+  ],
+  decisions: [
+    { id: "approve_add", label: "Approve at average due diligence" },
+    { id: "approve_cond", label: "Approve with conditions (name them)" },
+    { id: "edd", label: "Refer for EDD" },
+    { id: "hold", label: "Hold and request documents (name which)" },
+    { id: "decline", label: "Decline and escalate" }
+  ],
+  factors: [
+    { id: "c_type", g: "customer", label: "Customer type" }, { id: "c_own", g: "customer", label: "Ownership complexity" }, { id: "c_pep", g: "customer", label: "PEP status of owners and officers" },
+    { id: "g_res", g: "geo", label: "Country of registration" }, { id: "g_nat", g: "geo", label: "Country of the owners" }, { id: "g_funds", g: "geo", label: "Where the funds come from" },
+    { id: "p_prod", g: "product", label: "Product requested" }, { id: "ch_chan", g: "channel", label: "Delivery channel" }
+  ],
+  figLabels: { cap: "declared paid-up capital", expected: "expected monthly credits", f_cname: "company name comparison", f_addr: "address comparison", f_bo: "declared owners comparison", f_sig: "signatory comparison" },
+  makeCase: makeCase2, extraPanel: escPanel,
+  visibleHits(c, w) { return c.hits.filter(h => found2(c, w, h.pid)); },
+  findings(c, w) {
+    const pf = peopleFound2(c, w), done = pf.filter(p => filled(ownGot(w, p.id).pct) && ownGot(w, p.id).basis).length;
+    return `<label for="${bid("fig.cap")}">Declared paid-up capital (PHP)</label>${num("fig.cap", w)}
+<label for="${bid("fig.expected")}">Expected monthly credits (PHP)</label>${num("fig.expected", w)}
+<h3>Field comparison</h3>${D2_FIELDS.map(f => `<label for="${bid("fig.f_" + f[0])}">${esc(f[1])}</label>${sel("fig.f_" + f[0], w, D_FIELD_OPTS, "Not assessed")}`).join("")}
+<p class="small" style="margin-top:10px">Ownership: ${done} of ${pf.length} people found have a share and a basis recorded. Screening: ${this.visibleHits(c, w).filter(h => w.hits[h.id] && w.hits[h.id].dec).length} of ${this.visibleHits(c, w).length} hits have a disposition${w.screen.run ? "" : " (screening not run yet)"}. Band: ${esc(bandOf(c, w) || "not rated yet")}.</p>`;
+  },
+  todo(c, w) {
+    const t = [], D = this, nd = D.tasks.filter(x => w.tasks[x.id] !== "done").length, pf = peopleFound2(c, w), cf = corpsFound2(c, w);
+    if (nd) t.push(nd + " task" + (nd === 1 ? "" : "s") + " not marked Done");
+    const un = c.docs.filter(d => !opened2(w, d.id)).length; if (un) t.push(un + " document" + (un === 1 ? "" : "s") + " not opened");
+    if (c.docs.some(d => opened2(w, d.id) && !w.docs[d.id].dec)) t.push("A document is open without a decision");
+    if (!pf.length) t.push("No person recorded on the Ownership tab"); else if (pf.some(p => !filled(ownGot(w, p.id).pct))) t.push("A share is missing for a person on the Ownership tab");
+    if (pf.some(p => !ownGot(w, p.id).basis)) t.push("A basis is missing for a person on the Ownership tab");
+    if (cf.some(x => !ownGot(w, x.id).state)) t.push("A company or trust that holds shares has no answer on the Ownership tab");
+    if (!w.screen.run) t.push("Screening not run");
+    if (D2_FIELDS.some(f => !w.fig["f_" + f[0]])) t.push("Field comparison not complete");
+    if (!w.fig.cap || !w.fig.expected) t.push("Capital and expected credits not recorded");
+    if (!allRated(c, w)) t.push("Risk factors not all picked");
+    if (!w.dec) t.push("Decision not chosen"); if (!(w.reason || "").trim()) t.push("Reason not typed");
+    if ((w.dec === "hold" || w.dec === "approve_cond") && !D.requests.some(r => w.req[r.id])) t.push("No documents named for the " + (w.dec === "hold" ? "hold" : "conditions"));
+    escTodo(w, t);
+    if (!(w.note || "").trim()) t.push("Case note empty");
+    return t;
+  },
+  evidence(t, c, w) {
+    const op = id => opened2(w, id), dc = id => !!(w.docs[id] && w.docs[id].dec), pf = peopleFound2(c, w), cf = corpsFound2(c, w);
+    const ownDocs = c.docs.filter(d => d.id === "gis" || /^hold/.test(d.id)), regDocs = c.docs.filter(d => d.id === "reg" || d.id === "art" || d.id === "poa");
+    switch (t) {
+      case "reg": return regDocs.every(d => op(d.id) && dc(d.id)) && !!w.fig.f_cname && !!w.fig.f_addr;
+      case "own": return ownDocs.every(d => op(d.id) && dc(d.id));
+      case "trace": return pf.length > 0 && pf.every(p => filled(ownGot(w, p.id).pct)) && cf.every(x => !!ownGot(w, x.id).state);
+      case "ctrl": return c.docs.every(d => op(d.id)) && pf.length > 0 && pf.every(p => !!ownGot(w, p.id).basis);
+      case "verify": return !!w.fig.f_bo && !!w.fig.f_sig;
+      case "screen": return w.screen.run && this.visibleHits(c, w).every(h => w.hits[h.id] && w.hits[h.id].dec);
+      case "rate": return allRated(c, w);
+      case "decide": return !!w.dec && !!(w.reason || "").trim();
+    }
+    return false;
+  },
+  judge(c, w) { return judge2(c, w, this); },
+  key(c) { return key2(c); }
+};
+
+/* ----- Ownership tab: a hand calculator and one card per person found. Nothing here fills in an answer. ----- */
+function calcText(w) {
+  const v = ["a", "b", "c", "d"].map(k => (w.calc || {})[k]).filter(x => x !== undefined && x !== "" && !isNaN(Number(x))).map(Number);
+  if (v.length < 2) return "Enter at least two shares to multiply.";
+  let p = 100; v.forEach(x => { p = p * x / 100; });
+  return v.join(" percent of ") .replace(/ percent of /g, " percent x ") + " percent = " + (Math.round(p * 100) / 100) + " percent of the company";
+}
+TABS.ownership = function (c, w, D) {
+  const pf = peopleFound2(c, w), cf = corpsFound2(c, w);
+  const cin = (k, lab) => `<div><label for="${bid("calc." + k)}">${lab}</label><input type="number" inputmode="decimal" step="any" min="0" max="100" id="${bid("calc." + k)}" data-bind="calc.${k}" value="${esc((w.calc || {})[k] == null ? "" : w.calc[k])}"></div>`;
+  return `<h2>Ownership</h2><p class="small">Work this out by hand from the documents. This tab never fills in a number or an answer. In this practice desk a beneficial owner is a person who owns 20 percent or more of the company, directly or through other companies, or who controls it by other means. A company, a trust or a nominee is never the beneficial owner.</p>
+<h3>Calculator</h3><p class="small">Type the share at each layer, for example 40 and then 60. It multiplies them. It does not write into your answers below.</p>
+<div class="calc">${cin("a", "Layer 1 (percent)")}${cin("b", "Layer 2 (percent)")}${cin("c", "Layer 3 (optional)")}${cin("d", "Layer 4 (optional)")}</div>
+<div class="callout" id="calcout" aria-live="polite">${esc(calcText(w))}</div>
+<h3>People named in the documents you have opened (${pf.length})</h3>
+${pf.length ? pf.map(p => `<article class="maprow" id="own-${p.id}"><h3 style="margin:0 0 6px">${esc(p.name)}</h3>
+<label for="${bid("own." + p.id + ".pct")}">Share this person holds, or is shown as holding, of the company (percent)</label><input type="number" inputmode="decimal" step="any" min="0" max="100" id="${bid("own." + p.id + ".pct")}" data-bind="own.${p.id}.pct" value="${esc(ownGot(w, p.id).pct == null ? "" : ownGot(w, p.id).pct)}">
+<label for="${bid("own." + p.id + ".basis")}">What this person is</label>${sel("own." + p.id + ".basis", w, OWN_BASIS, "Not decided")}</article>`).join("") : `<p>No person found yet. Open the documents on the Documents tab. People appear here when a document you opened names them.</p>`}
+<h3>Companies, trusts and nominees named as holders (${cf.length})</h3>
+${cf.length ? cf.map(x => `<article class="maprow" id="own-${x.id}"><h3 style="margin:0 0 6px">${esc(x.name)}</h3><label for="${bid("own." + x.id + ".state")}">Is the person behind it shown in the file?</label>${sel("own." + x.id + ".state", w, OWN_STATE, "Not decided")}</article>`).join("") : `<p>None found yet.</p>`}`;
+};
+document.addEventListener("input", ev => { const e = ev.target; if (e.dataset && e.dataset.bind && e.dataset.bind.indexOf("calc.") === 0) { const w = curW(), o = document.getElementById("calcout"); if (w && o) o.textContent = calcText(w); } });
+
+/* ----- judge ----- */
+function facWhy2(c, id, al) {
+  if (id === "c_own") return al.length === 1 && al[0] === "L" ? "One layer, owners who are all people, nothing hidden: Low." : al.length === 1 && al[0] === "H" ? "A nominee or a trust with no person named means the real owner is unknown: High." : al.length === 1 ? "A holding company, a side agreement or a nominee that a document explains: Medium." : "The structure is not simple and something is unresolved. Medium or High is defensible, Low is not.";
+  if (id === "c_pep") return al[0] === "H" ? "The PEP list entry matches an owner on identifiers, so PEP status is High." : "No confirmed PEP link.";
+  if (id === "ch_chan") return `Channel on this case: ${c.cust.channel}. ` + (al[0] === "M" ? "A fully digital channel with no video check is a step up in channel risk." : "Face to face and assisted channels are Low here.");
+  if (id === "p_prod") return `Product on this case: ${c.cust.product}. ` + (al[0] === "M" ? "Card payment collection is a step up in product risk in this practice list." : "A plain business account is Low.");
+  if (id === "g_nat" || id === "g_res") return COUNTRY_RULE;
+  if (id === "c_type") return "A local operating company with a named business is Low in this practice desk.";
+  return "Nothing in the file raises this factor.";
+}
+const DWHY2 = {
+  clear: "Ownership and control are traced, the declaration agrees with them and screening raises nothing. Holding, conditions or escalation add no protection.",
+  cond: "Ownership and identity are settled and one named document is still to come. Approve with that condition and name it. Approving with no condition leaves the file incomplete. Holding delays a file that can go ahead.",
+  verify: "The declaration does not match what the file shows, or a document needed to name the real owner is missing. Ask for a verifying document. Conditions are for files whose ownership is settled. Do not approve on the customer's word and do not decline without evidence.",
+  edd: "A true PEP match on an owner changes how hard you look, not what you conclude. It needs enhanced due diligence and senior approval.",
+  decline: "A true sanctions list match on a beneficial owner is not settled by the analyst. Escalate to compliance. Do not tell the customer why."
+};
+function judge2(c, w, D) {
+  const T = c.truth, J = jNew(), O = T.own;
+  jDocs(J, c, w, T, "ch3-docs");
+  jFields(J, w, T, D2_FIELDS, D_FIELD_OPTS, { format: "ch3-docs", check: "ch3-docs" });
+  jFigs(J, w, [["cap", "Declared paid-up capital", T.cap], ["expected", "Expected monthly credits", T.expected]], "Record the figures exactly as the customer declared them. Later review compares the account against them.", "ch3-docs");
+  /* ownership: each person found, share and basis */
+  let ok = 0;
+  O.persons.forEach(p => {
+    const g = ownGot(w, p.id), expPct = O.pct[p.id], expB = O.basis[p.id], expTxt = `${expPct} percent, ${decName(OWN_BASIS, expB)}`, named = c.docs.filter(d => d.ppl.includes(p.id)).map(d => d.type);
+    if (!found2(c, w, p.id)) { J.gap("own-" + p.id, "Ownership: " + p.name, expTxt, "Not found: no document that names this person was opened", `Named in: ${named.join("; ")}. ${basisWhy2(expB, p, T)}`, "ch3-trace"); J.rows.push({ field: "Ownership: " + p.name, expected: expTxt, did: "Not found", ok: false }); return; }
+    const pctOk = filled(g.pct) && Math.abs(Number(g.pct) - expPct) <= 0.5, bOk = g.basis === expB;
+    if (!pctOk) J.gap("ownpct-" + p.id, "Ownership: share held by " + p.name, expPct + " percent", filled(g.pct) ? g.pct + " percent" : "Not entered", (O.paths[p.id] || []).join(" ") || `The shareholder list shows ${p.name} at ${expPct} percent.`, "ch3-trace");
+    if (!bOk) J.gap("ownbasis-" + p.id, "Ownership: basis for " + p.name, decName(OWN_BASIS, expB), g.basis ? decName(OWN_BASIS, g.basis) : "Not chosen", basisWhy2(expB, p, T), expB === "ctrl" ? "ch3-control" : "ch3-trace");
+    J.rows.push({ field: "Ownership: " + p.name, expected: expTxt, did: (filled(g.pct) ? g.pct + " percent" : "No share") + ", " + (g.basis ? decName(OWN_BASIS, g.basis) : "no basis"), ok: pctOk && bOk });
+    if (pctOk && bOk) ok++;
+  });
+  if (O.persons.length && ok === O.persons.length) J.ST.push(`All ${ok} people traced with the right share and the right basis.`); else if (ok && ok * 2 >= O.persons.length) J.ST.push(`${ok} of ${O.persons.length} people traced with the right share and basis.`);
+  O.corps.forEach(x => {
+    const g = ownGot(w, x.id), exp = decName(OWN_STATE, x.state), why = x.state === "found" ? `A document in the file (${c.docs.filter(d => d.id === "nom" || /^hold/.test(d.id)).map(d => d.type).join(" or ")}) names the people behind ${x.name}.` : `No document in the file names the people behind ${x.name}. A company, trust or nominee is never the beneficial owner. A document that names the person is needed.`;
+    if (!foundC2(c, w, x.id)) { J.gap("corp-" + x.id, "Holder: " + x.name, exp, "Not found: no document that names it was opened", why, "ch3-trace"); J.rows.push({ field: "Holder: " + x.name, expected: exp, did: "Not found", ok: false }); return; }
+    const good = g.state === x.state;
+    if (!good) J.gap("corp-" + x.id, "Holder: " + x.name, exp, g.state ? decName(OWN_STATE, g.state) : "Not decided", why, "ch3-trace"); else J.ST.push(`${x.name}: you saw correctly whether the person behind it is shown.`);
+    J.rows.push({ field: "Holder: " + x.name, expected: exp, did: g.state ? decName(OWN_STATE, g.state) : "Not decided", ok: good });
+  });
+  jHits(J, c, w, T, h => found2(c, w, h.pid), "This person was never found, because the document that names them was not opened, so they were never screened. Screening must cover every person behind the company.");
+  jFactors(J, c, w, T, D, facWhy2);
+  jOverride(J, c, w);
+  const sel1 = w.dec, dl = id => (D.decisions.find(x => x.id === id) || {}).label, expD = T.dec.map(dl).join(" or ");
+  if (!sel1) J.gap("dec", "Decision", expD, "No decision", DWHY2[T.outcome], "ch2-levels");
+  else if (T.dec.includes(sel1)) J.ST.push(`Decision matches the key: ${dl(sel1)}.`);
+  else J.gap("dec", "Decision", expD, dl(sel1), DWHY2[T.outcome], "ch2-levels");
+  jReqs(J, w, T, D, sel1 === "hold" || sel1 === "approve_cond", "ch3-docs");
+  jEsc(J, c, w, T);
+  jReasonNote(J, w, "ch3-mistakes");
+  const tasks = jTasks(J, c, w, D);
+  c.docs.forEach(d => { if (!opened2(w, d.id)) J.N.push(`You never opened the ${d.type}${T.docDec[d.id][0] !== "acc" || d.ppl.length > 1 || d.id === "agr" || d.id === "nom" ? ". It holds a record that bears on the decision" : ""}.`); });
+  if (!w.screen.run) J.N.push("You never ran screening.");
+  if (w.ov.band) J.N.push("You overrode the suggested band. The audit trail records it with the time.");
+  return jDone(J, T, { tasks, read: (J.secs.length ? J.secs : ["ch3-trace", "ch3-control", "ch2-rating"]).map(s => ({ sec: s })) });
+}
+function key2(c) {
+  const T = c.truth, D = DESKS.d2, O = T.own, dl = id => (D.decisions.find(x => x.id === id) || {}).label, hl = id => (D.requests.find(r => r.id === id) || {}).label;
+  return `<table class="res-t"><tbody>
+<tr><th>Decision</th><td>${T.dec.map(dl).join(" or ")}</td></tr>
+${T.req.length ? `<tr><th>Documents to request</th><td>${T.req.map(g => g.map(hl).join(" or ")).join("; and ")}</td></tr>` : ""}
+<tr><th>Senior review</th><td>${T.esc ? "Send to a senior analyst with a recommendation" : "Handle at analyst level"}</td></tr>
+<tr><th>Band</th><td>${T.noRate ? "Not scored (the file is declined and escalated)" : T.band.join(" or ")}</td></tr>
+<tr><th>Fields</th><td>${D2_FIELDS.map(f => `${esc(f[1])}: ${esc(decName(D_FIELD_OPTS, T.f[f[0]]))}. ${esc(T.fw[f[0]])}`).join("<br>")}</td></tr>
+<tr><th>People</th><td>${O.persons.map(p => `${esc(p.name)}: ${O.pct[p.id]} percent, ${esc(decName(OWN_BASIS, O.basis[p.id]))}. ${esc((O.paths[p.id] || [])[0] || "")}`).join("<br>")}</td></tr>
+${O.corps.length ? `<tr><th>Companies and trusts</th><td>${O.corps.map(x => `${esc(x.name)}: ${esc(decName(OWN_STATE, x.state))}.`).join("<br>")}</td></tr>` : ""}
+<tr><th>Documents</th><td>${c.docs.map(d => `${esc(d.type)}: ${T.docDec[d.id].map(x => decName(DOC_DEC, x)).join(" or ")}. ${esc(T.docWhy[d.id])}`).join("<br>")}</td></tr>
+<tr><th>Screening</th><td>${c.hits.length ? c.hits.map(h => `${esc(h.matched)}: ${esc(HITDEC_EXPECT[T.hits[h.id].disp])}. ${esc(hitWhy(c, h, T.hits[h.id]))}`).join("<br>") : "No hits."}</td></tr>
+<tr><th>Figures</th><td>Paid-up capital ${money(T.cap)}. Expected credits ${money(T.expected)}.</td></tr></tbody></table>`;
 }
 
 /* ===== handbook_content.js: chapters as data. Facts come from the owner's brief (sections 6 and 7). Nothing here was checked against primary text by the build. ===== */
@@ -1300,11 +1870,12 @@ const HB = [
   { id: "ch0", n: 0, title: "How a KYC desk day works", secs: [
     { id: "ch0-flow", h: "The day in short", b: [P("Work arrives as a queue of cases. You open a case, collect and check facts, screen the names, rate the risk, decide, and write a short reason. Another person may review it (four eyes).")] },
     { id: "ch0-platform", h: "What real platforms do", b: [P("Real KYC platforms break a customer journey into tasks such as identity verification, sanctions screening and document collection, all under rules the institution sets, with case notes and a history trail.", T([15, 16, 17], "platform descriptions"))] },
+    { id: "ch0-escalate", h: "Escalating to a senior analyst", b: [P("Many platforms use a two-step model for hard cases. The analyst records a recommendation, for example a true match, and a supervisor approves or rejects it. This app copies that idea. On some files you hand the file to a senior analyst with a typed note, and a scripted senior analyst answers on the result screen.", T([15], "vendor documentation, design reference")), P("Which files go up is an invented desk rule for this practice institution: a confirmed list match, a confirmed PEP link, or a document that looks altered. You recommend. The senior analyst decides. Never tell the customer why.")] },
     { id: "ch0-risk", h: "Risk drives effort", b: [P("Risk drives effort. Low risk gets lighter checks. High risk gets deeper checks and more approvals.")] },
     { id: "ch0-reason", h: "Every decision needs a reason", b: [P("Every decision needs a written reason and evidence in the file. If you cannot show it, an auditor will treat it as not done.")] },
     { id: "ch0-example", h: "Worked example", b: [EX("A practice day. You take a case from the queue. You open the ID, the proof of address and the form, and tick each task only when its work is done. You screen the name, rate each risk factor, then decide and write four short parts: what I checked, what I found, what I decided, why. The audit trail records every step with a time, and the result screen compares it with what you marked Done.")] },
     { id: "ch0-mistakes", h: "Common mistakes", b: [MIS(["Marking a task Done without opening the document it covers.", "Writing \"looks fine\" as the reason.", "Leaving the reason empty because the answer seems obvious."])] },
-    { id: "ch0-terms", h: "Terms", b: [TERMS([["KYC", "Know your customer: the checks a firm does to know who a customer is."], ["Four-eyes", "A second person reviews a decision before it is final."], ["QA", "Quality assurance: a check of finished work against the standard."]])] }
+    { id: "ch0-terms", h: "Terms", b: [TERMS([["KYC", "Know your customer: the checks a firm does to know who a customer is."], ["Four-eyes", "A second person reviews a decision before it is final."], ["Senior analyst", "The more experienced analyst who approves or returns files that the desk rule sends up."], ["QA", "Quality assurance: a check of finished work against the standard."]])] }
   ] },
   { id: "ch1", n: 1, title: "Individual CDD", desks: ["d1"], secs: [
     { id: "ch1-cdd", h: "What CDD is", b: [
@@ -1333,7 +1904,29 @@ const HB = [
     { id: "ch2-mistakes", h: "Common mistakes", b: [MIS(["Letting the highest score hide a mitigating fact without writing it.", "Lowering a rating to avoid the extra work (the audit trail will show it)."])] },
     { id: "ch2-terms", h: "Terms", b: [TERMS([["Risk rating", "Low, Medium or High, set from the risk factors."], ["Override", "Changing a rating by hand. It needs a typed reason."], ["RDD", "Reduced due diligence, for low risk."], ["ADD", "Average due diligence, the default."], ["EDD", "Enhanced due diligence, for high risk."]])] }
   ] },
-  { id: "ch3", n: 3, title: "Business customers and beneficial ownership", desks: ["d2"], stub: "Planned for milestone 2 (with Desk 2)." },
+  { id: "ch3", n: 3, title: "Business customers and beneficial ownership", desks: ["d2"], secs: [
+    { id: "ch3-bo", h: "Who counts as a beneficial owner", b: [P("A beneficial owner is a real person who ultimately owns or controls the customer, or on whose behalf a transaction is made.", T([5], "AMLA IRR definition"))] },
+    { id: "ch3-threshold", h: "The ownership test", b: [
+      P("For AML covered persons the common threshold is 20 percent of ownership or voting rights. A BSP review found almost all supervised institutions apply 20 percent, and three foreign banks used 10 percent for high-risk customers.", T([2], "BSP thematic review")),
+      P("SEC disclosure rules revised in 2025 (SEC MC 15-25) lowered the reporting threshold to 20 percent and say a person with effective control at any level of the chain is a beneficial owner even when multiplying the percentages gives less than 20 percent.", T([8], "law firm summary; check the SEC text")),
+      P("Other sources found while building this app give 20 percent in some rules and 25 percent in others, depending on the rule and who is asking. This app uses 20 percent or more. Check the exact threshold in the primary text before relying on it.", T([], "web search during the build, not in the brief"))] },
+    { id: "ch3-docs", h: "Sources and documents", b: [
+      P("Typical sources are the company's General Information Sheet and a beneficial ownership declaration form.", T([2], "BSP thematic review")),
+      P("Typical documents are proof of incorporation or registration, articles, an ownership chart, IDs of the real owners and board authority for the person opening the account.", T([], "regulator guidance; no source link in the list")),
+      P("In this app the file holds a certificate of registration, articles, a general information sheet that lists officers and direct owners, a beneficial ownership declaration, and proof of business address. Some files add a holding company shareholder list, a shareholders' agreement or proxy, or a nominee or trust letter. The shareholder list must be dated within 12 months in this practice desk. Proof of address must be in the company's own name.")] },
+    { id: "ch3-trace", h: "How to do the sum", b: [
+      P("Multiply down the chain. A owns 40 percent of X. X owns 60 percent of the customer. A's indirect share is 24 percent. A person at 24 percent through a chain is a beneficial owner."),
+      P("Do the sum for every person, at every layer. The calculator on the Ownership tab only multiplies what you type. It never fills in an answer."),
+      EX("Holding company H owns 40 percent of the customer. Ana owns 60 percent of H and Ben owns 40 percent of H. Ana: 40 percent x 60 percent = 24 percent, so Ana is a beneficial owner. Ben: 40 percent x 40 percent = 16 percent, below 20, so Ben is not on ownership alone. H itself is never the beneficial owner. A person at exactly 20 percent counts, because the test is 20 percent or more.")] },
+    { id: "ch3-control", h: "Control by other means", b: [
+      P("Then ask: who controls it by other means (appoints directors, side agreement, nominee arrangement)? If the declared owner is a nominee, who is behind them?"),
+      P("Control can make someone a beneficial owner even when the multiplied percentage is below 20. Examples used in this app: the right to appoint most of the directors, a casting vote with a budget veto, a standing proxy over other holders' shares, the power to remove and replace directors. Read what a clause covers and when it expires. A proxy for one past meeting, or a veto only over a sale of the whole company, does not give control.")] },
+    { id: "ch3-nominee", h: "Nominees and family members", b: [
+      P("Nominees are used: nominee shareholders and directors, sometimes spouses, children or extended family. Tell: a family member listed as owner with no role in the business.", T([18], "indicator wording came from excerpts; check the full report and Annex E")),
+      P("A tell is a reason to ask, not proof. A nominee arrangement that a signed letter explains, naming the real person, is not a gap. A letter that names no one, or names a trust and no person, leaves the real owner unknown.")] },
+    { id: "ch3-mistakes", h: "Common mistakes", b: [MIS(["Stopping at the first company layer.", "Treating a company as the beneficial owner.", "Trusting the declaration without a supporting document."])] },
+    { id: "ch3-terms", h: "Terms", b: [TERMS([["Beneficial owner", "A real person who ultimately owns or controls the customer, or for whom a transaction is made."], ["UBO", "Ultimate beneficial owner. The same idea as beneficial owner."], ["Holding company", "A company whose main job is to own shares in another company."], ["Nominee", "A person or company that holds shares in its own name for someone else."], ["Control by other means", "Power over the company that does not come from the share percentage, for example a right to appoint directors, a proxy or a side agreement."], ["Layer", "One step in a chain of ownership: a holder, then the company that holder owns shares in."]])] }
+  ] },
   { id: "ch4", n: 4, title: "Screening and adverse media at onboarding", desks: ["d1"], secs: [
     { id: "ch4-screening", h: "What screening is", b: [P("Screening compares names against sanctions lists, PEP lists and adverse media. A potential match is not a confirmed match. Potential matches need investigation and a recorded disposition.", T([14, 15], "vendor and practitioner guidance"))] },
     { id: "ch4-compare", h: "How to clear or confirm a hit", b: [P("To clear or confirm a hit, compare more than the name:", T([14, 15], "practitioner guidance")),

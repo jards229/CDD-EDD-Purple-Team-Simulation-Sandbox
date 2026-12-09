@@ -32,7 +32,7 @@ const DESKS = {};
 const DESK_ORDER = ["d1", "d2", "d3", "d4"];
 const DESK_META = {
   d1: { n: 1, name: "Individual onboarding (CDD)", plain: "Check one new person's ID and details, screen them, rate the risk, decide how much diligence they need.", practise: "Spotting mismatches between documents, clearing screening hits by comparing named identifiers, and matching diligence to risk.", ch: ["ch1", "ch2", "ch4"], conc: ["ch7"], built: "Built" },
-  d2: { n: 2, name: "Business onboarding (KYB and ownership)", plain: "Check a company's papers, find the real people behind it, rate the risk.", practise: "Working out who owns 20 percent or more, directly or through other companies, and who controls the company by other means.", ch: ["ch3", "ch2"], conc: ["ch7"], built: "Planned for milestone 2" },
+  d2: { n: 2, name: "Business onboarding (KYB and ownership)", plain: "Check a company's papers, find the real people behind it, rate the risk.", practise: "Working out who owns 20 percent or more, directly or through other companies, and who controls the company by other means.", ch: ["ch3", "ch2"], conc: ["ch7"], built: "Built" },
   d3: { n: 3, name: "EDD file", plain: "Build the deeper file for a high-risk customer: PEP, source of funds, source of wealth, approval note.", practise: "Matching each wealth claim to evidence and writing an approval note for senior management.", ch: ["ch5"], conc: ["ch7"], built: "Planned for milestone 3" },
   d4: { n: 4, name: "Periodic and trigger review", plain: "Compare what the file says with what the account does, then keep, raise or lower the rating.", practise: "Finding gaps between expected and actual activity and justifying a rating change with a named fact.", ch: ["ch6"], conc: ["ch7"], built: "Planned for milestone 3" }
 };
@@ -69,7 +69,7 @@ function scheduleSave() { clearTimeout(saveT); saveT = setTimeout(flush, 300); }
 function flush() { clearTimeout(saveT); const w = curW(); if (w) accrue(w); if (S.desk && WORK[S.desk]) lsSet(S.desk + ".work", WORK[S.desk]); lsSet("draft", { view: S.view, desk: S.desk, caseId: S.caseId, hb: S.hb }); saveLine("Saved in this browser " + hhmmss(Date.now()) + "."); }
 function accrue(w) { const n = Date.now(); if (S.view === "case" && !w.done && document.visibilityState === "visible") w.elapsed += Math.min(n - w.last, 5000); w.last = n; }
 function log(txt) { const w = curW(); if (!w) return; const a = w.audit, l = a[a.length - 1]; if (l && l.x === txt) return; a.push({ t: Date.now(), x: txt }); }
-function hasWork(w) { return !!w && (w.audit.length > 1 || Object.keys(w.fig).length > 0 || !!w.reason || !!w.dec || !!w.note); }
+function hasWork(w) { return !!w && (w.audit.length > 1 || Object.keys(w.fig).length > 0 || Object.keys(w.own || {}).length > 0 || !!w.reason || !!w.dec || !!w.note); }
 function statusOf(desk, desc, seat) { const w = getW(desk, desc.id, seat, false); if (w && w.done) return "Completed"; if (w) return "In progress"; return "Action required"; }
 
 /* ----- app state ----- */
@@ -114,6 +114,9 @@ function auditFor(path, val, c, w) {
   if (p[0] === "docs" && p[2] === "dec") return `Document "${(c.docs.find(d => d.id === p[1]) || {}).type}": ${decName(DOC_DEC, val)}`;
   if (p[0] === "hits" && p[2] === "dec") return `Screening hit "${(c.hits.find(h => h.id === p[1]) || {}).matched}": ${decName(HIT_DEC, val)}`;
   if (p[0] === "factors") return `Risk factor "${(D.factors.find(f => f.id === p[1]) || {}).label}" set to ${LVL[val]}`;
+  if (p[0] === "own" && p[2] === "basis") return `Ownership: recorded what ${((c.own.persons.concat(c.own.corps)).find(x => x.id === p[1]) || {}).name || "a person"} is`;
+  if (p[0] === "own" && p[2] === "state") return `Ownership: recorded whether the person behind ${((c.own.corps).find(x => x.id === p[1]) || {}).name || "a holder"} is shown`;
+  if (path === "esc") return val === "yes" ? "Marked for senior review" : "Kept at analyst level";
   if (path === "ov.band") return val ? `Band override to ${val}` : "Band override removed";
   if (path === "dec") return `Decision selected: ${(D.decisions.find(d => d.id === val) || {}).label}`;
   if (p[0] === "req") return `Document request ${val ? "ticked" : "unticked"}: ${(D.requests.find(r => r.id === p[1]) || {}).label}`;
@@ -230,19 +233,19 @@ TABS.documents = function (c, w, D) {
   return `<h2>Documents in the file</h2><p class="small">Open a document to read it. Invented numbers start with XX.</p>${c.docs.map(d => docCard(c, d, w, false)).join("")}`;
 };
 TABS.screening = function (c, w, D) {
-  const run = w.screen.run;
-  if (!run) return `<h2>Screening</h2><p>Screening has not been run for this customer.</p><button class="btn pri" data-act="run-screen">Run screening on the customer name</button>`;
+  const run = w.screen.run, who = c.screenWho || "the customer name", hits = D.visibleHits ? D.visibleHits(c, w) : c.hits;
+  if (!run) return `<h2>Screening</h2><p>Screening has not been run for ${esc(who)}.</p><button class="btn pri" data-act="run-screen">Run screening on ${esc(who)}</button>`;
   const id = c.ident;
-  return `<h2>Screening results</h2><p>${c.hits.length ? `${c.hits.length} possible match${c.hits.length === 1 ? "" : "es"} returned.` : "No hits were returned for this name."} A possible match is not a confirmed match.</p>
-<div class="callout"><b>Customer on file</b>: date of birth ${esc(fmtD(id.dob))}, nationality ${esc(id.nat)}, place ${esc(id.place)}, role ${esc(id.role)}.</div>
-<div class="hits">${c.hits.map(h => hitCard(c, h, w)).join("")}</div>`;
+  return `<h2>Screening results</h2><p>${hits.length ? `${hits.length} possible match${hits.length === 1 ? "" : "es"} returned.` : "No hits were returned for these names."} A possible match is not a confirmed match.${c.screenNote ? " " + esc(c.screenNote) : ""}</p>
+${id ? `<div class="callout"><b>Customer on file</b>: date of birth ${esc(fmtD(id.dob))}, nationality ${esc(id.nat)}, place ${esc(id.place)}, role ${esc(id.role)}.</div>` : ""}
+<div class="hits">${hits.map(h => hitCard(c, h, w)).join("")}</div>`;
 };
 function hitCard(c, h, w) {
-  const hw = w.hits[h.id] || {}, op = hw.opened;
+  const hw = w.hits[h.id] || {}, op = hw.opened, idn = h.ident || c.ident, onFile = h.ident ? "Person on file" : "Customer on file";
   return `<article class="hit"><div class="hh"><b>${esc(h.matched)}</b><span class="row"><span class="tag mute">${esc(h.list)}</span><span class="tag ${h.strength === "Strong" ? "bad" : h.strength === "Medium" ? "warn" : "mute"}">Match strength: ${esc(h.strength)}</span></span></div>
-<div class="hb">${op ? `<table class="cmp"><tr><th>Identifier</th><th>List entry</th><th>Customer on file</th></tr>
-<tr><td>Date of birth</td><td>${esc(h.dob)}</td><td>${esc(fmtD(c.ident.dob))}</td></tr><tr><td>Nationality</td><td>${esc(h.nat)}</td><td>${esc(c.ident.nat)}</td></tr>
-<tr><td>Place</td><td>${esc(h.place)}</td><td>${esc(c.ident.place)}</td></tr><tr><td>Role</td><td>${esc(h.role)}</td><td>${esc(c.ident.role)}</td></tr></table>
+<div class="hb">${op ? `${h.who ? `<p class="small">Screened name: ${esc(h.who)}</p>` : ""}<table class="cmp"><tr><th>Identifier</th><th>List entry</th><th>${onFile}</th></tr>
+<tr><td>Date of birth</td><td>${esc(h.dob)}</td><td>${esc(fmtD(idn.dob))}</td></tr><tr><td>Nationality</td><td>${esc(h.nat)}</td><td>${esc(idn.nat)}</td></tr>
+<tr><td>Place</td><td>${esc(h.place)}</td><td>${esc(idn.place)}</td></tr><tr><td>Role</td><td>${esc(h.role)}</td><td>${esc(idn.role)}</td></tr></table>
 <p class="small">Source: ${esc(h.src)}. ${esc(h.note)}</p>
 <h3>Your disposition</h3>${radios("hits." + h.id + ".dec", w, HIT_DEC)}
 <label for="${bid("hits." + h.id + ".reason")}">Reason: name the identifiers you compared</label>${ta("hits." + h.id + ".reason", w, "Which identifiers matched or did not, and what that means", 3)}`
@@ -265,11 +268,12 @@ TABS.notes = function (c, w, D) {
 
 /* decision panel + dock */
 function decisionPanel(c, w, D) {
-  const hold = w.dec === "hold";
+  const hold = w.dec === "hold" || w.dec === "approve_cond";
   return `<section class="card" aria-label="Decision panel"><h2>Figures and findings you recorded</h2>${D.findings(c, w)}
 <label for="${bid("reason")}">Reason for your decision (type it yourself)</label>${ta("reason", w, "State the fact or record that drives the decision", 4)}
 <h3>Decision</h3><div class="rg" style="flex-direction:column" role="radiogroup" aria-label="Decision">${D.decisions.map(d => `<label><input type="radio" name="dec" id="${bid("dec", d.id)}" data-bind="dec" value="${d.id}" ${w.dec === d.id ? "checked" : ""}> ${esc(d.label)}</label>`).join("")}</div>
-${hold ? `<h3>Documents to request (name which)</h3>${D.requests.map(r => chk("req." + r.id, w, r.label)).join("")}` : ""}
+${hold ? `<h3>${w.dec === "approve_cond" ? "Conditions to name (documents still to come)" : "Documents to request (name which)"}</h3>${D.requests.map(r => chk("req." + r.id, w, r.label)).join("")}` : ""}
+${D.extraPanel ? D.extraPanel(c, w) : ""}
 <label for="${bid("note")}">Case note for the file</label><p class="small" style="margin:0 0 4px">Structure: what I checked, what I found, what I decided, why.</p>${ta("note", w, "What I checked: ... What I found: ... What I decided: ... Why: ...", 5)}</section>`;
 }
 function dock(c, w, D) {
@@ -348,7 +352,7 @@ ${conceal ? `<section class="card"><h2>Counts</h2>${kv([["Gaps found", res.found
 <section class="card"><h2>Your answers against the key, field by field</h2><table class="res-t"><thead><tr><th>Field</th><th>Expected</th><th>You</th><th></th></tr></thead><tbody>${res.rows.map(r => `<tr><td>${esc(r.field)}</td><td>${esc(r.expected)}</td><td>${esc(r.did)}</td><td>${r.ok ? '<span class="tag ok">Matches key</span>' : '<span class="tag bad">Gap</span>'}</td></tr>`).join("")}</tbody></table></section>
 ${res.tasks ? `<section class="card"><h2>Tasks: what you marked against what was checked</h2><table class="res-t"><thead><tr><th>Task</th><th>You marked</th><th>What the record shows</th></tr></thead><tbody>${res.tasks.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(t.marked)}</td><td>${esc(t.note)}${t.flag ? ` <span class="tag bad">Mismatch</span>` : ""}</td></tr>`).join("")}</tbody></table></section>` : ""}
 ${res.auditNotes && res.auditNotes.length ? `<section class="card"><h2>What your audit trail shows</h2><ul>${res.auditNotes.map(a => `<li>${esc(a)}</li>`).join("")}</ul></section>` : ""}
-${res.review ? `<section class="card"><h2>Second review</h2><p>${esc(res.review)}</p></section>` : ""}
+${res.review ? `<section class="card"><h2>Senior review (scripted)</h2><p>${esc(res.review)}</p></section>` : ""}
 <section class="card"><h2>What the case truth was</h2><p>${esc(res.truthText)}</p></section>
 <section class="card"><h2>Read in the Handbook</h2><ul>${(res.read || []).map(r => `<li><button class="linkbtn" data-act="hb-open" data-ch="${r.sec.split("-")[0]}" data-sec="${r.sec}" data-from="result">${esc(hbSecTitle(r.sec))}</button></li>`).join("")}</ul></section>
 <section class="card"><h2>Answer key</h2>${S.armKey === 2 ? D.key(c) : `<p class="small">The key shows every expected answer for this case. It needs two presses.</p><button class="btn" data-act="key">${S.armKey === 1 ? "Press again to show the answer key" : "Show answer key"}</button>`}</section>
@@ -373,7 +377,7 @@ VIEWS.score = function () {
   };
   return `<div class="crumb"><h1>Scorecard</h1></div><p class="small">No points, no streaks. Each desk and seat keeps its own history in this browser.</p>${DESK_ORDER.filter(d => DESKS[d]).map(d => card(d, "analyst") + card(d, "conceal")).join("")}`;
 };
-const GAP_TAGS = { doc: "Document decision", docreason: "Missing document reason", fields: "Field comparison", fig: "Recorded figures", occ: "Occupation fit", hit: "Screening disposition", hitreason: "Screening reason without identifiers", factor: "Risk factor pick", band: "Band", override: "Override reason", dec: "Decision", rdd: "Reduced due diligence rule", req: "Documents requested", reason: "Decision reason", single: "Deciding on one fact", note: "Case note", task: "Task marked Done without the work", screen: "Screening not run" };
+const GAP_TAGS = { doc: "Document decision", docreason: "Missing document reason", fields: "Field comparison", fig: "Recorded figures", occ: "Occupation fit", hit: "Screening disposition", hitreason: "Screening reason without identifiers", factor: "Risk factor pick", band: "Band", override: "Override reason", dec: "Decision", rdd: "Reduced due diligence rule", req: "Documents requested", reason: "Decision reason", single: "Deciding on one fact", note: "Case note", task: "Task marked Done without the work", screen: "Screening not run", esc: "Senior review step", escnote: "Handover note", own: "Ownership: person not found", ownpct: "Ownership: share worked out", ownbasis: "Ownership: basis for being an owner", corp: "Ownership: company that holds shares" };
 
 /* ----- settings ----- */
 VIEWS.settings = function () {
@@ -394,7 +398,7 @@ document.addEventListener("input", ev => {
   if (e.id === "hb-q") { S.hb.q = e.value; hbSearchRefresh(); return; }
   if (!e.dataset || !e.dataset.bind) return; const w = curW(); if (!w || w.done) return;
   if (e.type === "radio" || e.type === "checkbox" || e.tagName === "SELECT") return;
-  setPath(w, e.dataset.bind, e.value); if (e.dataset.bind.startsWith("fig.")) log("Recorded " + (curD().figLabels[e.dataset.bind.split(".")[1]] || "a figure"));
+  setPath(w, e.dataset.bind, e.value); if (e.dataset.bind.startsWith("fig.")) log("Recorded " + (curD().figLabels[e.dataset.bind.split(".")[1]] || "a figure")); else if (/^own\..*\.pct$/.test(e.dataset.bind)) log("Recorded a share percentage on the Ownership tab");
   refreshDock(); scheduleSave();
 });
 document.addEventListener("change", ev => {
@@ -420,7 +424,7 @@ ACT.seat = (b) => { const d = b.dataset.desk; CFG.seat[d] = b.dataset.seat; save
 ACT["open-case"] = (b) => startCase(S.desk, b.dataset.id);
 ACT["open-doc"] = (b) => { const w = curW(), c = curC(), d = c.docs.find(x => x.id === b.dataset.id); (w.docs[d.id] = w.docs[d.id] || {}).opened = true; log("Opened document: " + d.type); render(); scheduleSave(); };
 ACT["open-hit"] = (b) => { const w = curW(), c = curC(), h = c.hits.find(x => x.id === b.dataset.id); (w.hits[h.id] = w.hits[h.id] || {}).opened = true; log("Opened screening hit: " + h.matched); render(); scheduleSave(); };
-ACT["run-screen"] = () => { const w = curW(); w.screen.run = true; log("Screening run on the customer name"); render(); scheduleSave(); };
+ACT["run-screen"] = () => { const w = curW(); w.screen.run = true; log("Screening run on " + (curC().screenWho || "the customer name")); render(); scheduleSave(); };
 ACT["audit-all"] = () => { curW().showAudit = true; render(); };
 ACT["take-next"] = () => {
   const desk = S.desk, seat = curSeat(); ensureQueue(desk); const open = Q[desk].items.filter(d => statusOf(desk, d, seat) !== "Completed");

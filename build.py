@@ -6,7 +6,7 @@ def read(n):
     return (root / 'src' / n).read_text(encoding='utf-8')
 
 # Order matters: later files use names from earlier ones.
-JS = ['core.js', 'cases/names.js', 'cases/desk1_stories.js', 'cases/desk1_cases.js', 'desk1.js',
+JS = ['core.js', 'judge_common.js', 'cases/names.js', 'cases/desk1_stories.js', 'cases/desk1_cases.js', 'cases/desk2_stories.js', 'cases/desk2_cases.js', 'desk1.js', 'desk2.js',
       'handbook_content.js', 'handbook.js', 'home.js']
 script = '"use strict";\n' + '\n'.join(read(n) for n in JS)
 out = (read('head.html') + read('body.html') + read('panels.css.html') + read('footer.html')
