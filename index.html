@@ -232,7 +232,7 @@ const DESK_META = {
   d1: { n: 1, name: "Individual onboarding (CDD)", plain: "Check one new person's ID and details, screen them, rate the risk, decide how much diligence they need.", practise: "Spotting mismatches between documents, clearing screening hits by comparing named identifiers, and matching diligence to risk.", ch: ["ch1", "ch2", "ch4"], conc: ["ch7"], built: "Built" },
   d2: { n: 2, name: "Business onboarding (KYB and ownership)", plain: "Check a company's papers, find the real people behind it, rate the risk.", practise: "Working out who owns 20 percent or more, directly or through other companies, and who controls the company by other means.", ch: ["ch3", "ch2"], conc: ["ch7"], built: "Built" },
   d3: { n: 3, name: "EDD file", plain: "Build the deeper file for a high-risk customer: PEP, source of funds, source of wealth, approval note.", practise: "Matching each wealth claim to evidence and writing an approval note for senior management.", ch: ["ch5"], conc: ["ch7"], built: "Built" },
-  d4: { n: 4, name: "Periodic and trigger review", plain: "Compare what the file says with what the account does, then keep, raise or lower the rating.", practise: "Finding gaps between expected and actual activity and justifying a rating change with a named fact.", ch: ["ch6"], conc: ["ch7"], built: "Planned for milestone 3" }
+  d4: { n: 4, name: "Periodic and trigger review", plain: "Compare what the file says with what the account does, then keep, raise or lower the rating.", practise: "Finding gaps between expected and actual activity and justifying a rating change with a named fact.", ch: ["ch6"], conc: ["ch7"], built: "Built" }
 };
 const LEVELS = { 1: "1 Easy", 2: "2 Normal", 3: "3 Hard", 4: "4 Mixed" };
 const SEATS = { analyst: "Analyst seat", conceal: "Concealer's view" };
@@ -416,7 +416,7 @@ function analystPanes(c, w, D) {
 <section class="card panel" role="tabpanel" aria-labelledby="tab-${cur}">${TABS[cur](c, w, D)}</section></div>
 <div class="pane r">${decisionPanel(c, w, D)}${dock(c, w, D)}</div>`;
 }
-const TAB_NAME = { profile: "Profile", documents: "Documents", evidence: "Evidence", ownership: "Ownership", screening: "Screening", risk: "Risk", activity: "Activity", notes: "Notes" };
+const TAB_NAME = { profile: "Profile", documents: "Documents", evidence: "Evidence", ownership: "Ownership", screening: "Screening", risk: "Risk", triggers: "Triggers", activity: "Activity", notes: "Notes" };
 const TABS = {};
 TABS.profile = function (c, w, D) {
   return `<h2>Profile: application as submitted</h2>${kv(c.form)}<h3>Desk rules (this practice institution; invented)</h3><ol>${c.rules.map(r => `<li>${esc(r)}</li>`).join("")}</ol>
@@ -453,7 +453,7 @@ function hitCard(c, h, w) {
       : `<button class="btn sm" data-act="open-hit" data-id="${h.id}">Open this hit</button>`}</div></article>`;
 }
 TABS.risk = function (c, w, D) {
-  const groups = [["customer", "Customer"], ["geo", "Geography"], ["product", "Product or service"], ["channel", "Delivery channel"]];
+  const groups = [["customer", "Customer"], ["geo", "Geography"], ["product", "Product or service"], ["channel", "Delivery channel"], ["activity", "Activity against the file"]].filter(g => D.factors.some(f => f.g === g[0]));
   const sug = suggestBand(c, w), cur = bandOf(c, w);
   return `<h2>Risk rating</h2><p class="small">Rule used by this tool: the highest single factor sets the suggested band. You pick every factor yourself. You may override the band, but you must type a reason.</p>` +
     groups.map(g => `<div class="fgroup"><h3>${g[1]}</h3>` + D.factors.filter(f => f.g === g[0]).map(f => f.na ? `<div class="frow"><span>${esc(f.label)}</span><span class="small">Not applicable for this customer type</span></div>` : `<div class="frow"><span id="fl-${f.id}">${esc(f.label)}</span>${radios("factors." + f.id, w, [["L", "Low"], ["M", "Medium"], ["H", "High"]], "seg")}</div>`).join("") + `</div>`).join("") +
@@ -578,7 +578,7 @@ VIEWS.score = function () {
   };
   return `<div class="crumb"><h1>Scorecard</h1></div><p class="small">No points, no streaks. Each desk and seat keeps its own history in this browser.</p>${DESK_ORDER.filter(d => DESKS[d]).map(d => card(d, "analyst") + card(d, "conceal")).join("")}`;
 };
-const GAP_TAGS = { doc: "Document decision", docreason: "Missing document reason", fields: "Field comparison", fig: "Recorded figures", occ: "Occupation fit", hit: "Screening disposition", hitreason: "Screening reason without identifiers", factor: "Risk factor pick", band: "Band", override: "Override reason", dec: "Decision", rdd: "Reduced due diligence rule", req: "Documents requested", reason: "Decision reason", single: "Deciding on one fact", note: "Case note", task: "Task marked Done without the work", screen: "Screening not run", esc: "Senior review step", escnote: "Handover note", own: "Ownership: person not found", ownpct: "Ownership: share worked out", ownbasis: "Ownership: basis for being an owner", corp: "Ownership: company that holds shares", trig: "EDD trigger", pep: "PEP link", evdoc: "Evidence: document linked to the claim", evres: "Evidence: what the document shows", evamt: "Evidence: amount supported", apnote: "Approval note" };
+const GAP_TAGS = { doc: "Document decision", docreason: "Missing document reason", fields: "Field comparison", fig: "Recorded figures", occ: "Occupation fit", hit: "Screening disposition", hitreason: "Screening reason without identifiers", factor: "Risk factor pick", band: "Band", override: "Override reason", dec: "Decision", rdd: "Reduced due diligence rule", req: "Documents requested", reason: "Decision reason", single: "Deciding on one fact", note: "Case note", task: "Task marked Done without the work", screen: "Screening not run", esc: "Senior review step", escnote: "Handover note", own: "Ownership: person not found", ownpct: "Ownership: share worked out", ownbasis: "Ownership: basis for being an owner", corp: "Ownership: company that holds shares", trig: "EDD trigger", prior: "Rating at last approval", cmp: "Expected against actual", trg: "Trigger event", upd: "Profile update", decband: "Decision against your band", quiet: "Reason rests on how the customer behaves", kw: "Reason names the fact", pep: "PEP link", evdoc: "Evidence: document linked to the claim", evres: "Evidence: what the document shows", evamt: "Evidence: amount supported", apnote: "Approval note" };
 
 /* ----- settings ----- */
 VIEWS.settings = function () {
@@ -1751,7 +1751,7 @@ function makeCase3(d) {
   const mkHit = (on, h) => {
     const Q_ = on === "c" ? P : R, dif = h.diff || [], shift = k => fmtD((parseInt(Q_.dob.slice(0, 4), 10) + k) + Q_.dob.slice(4));
     const role = on === "c" ? P.occ : relRole;
-    return { id: "h1", pid: on, who: Q_.name, matched: ent(Q_), list: h.list, strength: h.strength, dob: dif.includes("dob") ? shift(-ri(r2, 12, 27)) : fmtD(Q_.dob), nat: dif.includes("nat") ? "Orsolian" : Q_.natName, place: dif.includes("place") ? "Port Vell" : Q_.city, role: h.role, src: h.src, note: h.note, ident: { dob: Q_.dob, nat: Q_.natName, place: Q_.city, role } };
+    return { id: "h1", pid: on, who: Q_.name, matched: ent(Q_), list: h.list, strength: h.strength, dob: dif.includes("dob") ? shift(-ri(r2, 12, 27)) : fmtD(Q_.dob), nat: dif.includes("nat") ? "Orsolian" : Q_.natName, place: dif.includes("place") ? pick(r2, CITIES.concat(FCITIES).filter(x => x !== Q_.city)) : Q_.city, role: h.role, src: h.src, note: h.note, ident: { dob: Q_.dob, nat: Q_.natName, place: Q_.city, role } };
   };
   if (X.hit) { hits.push(mkHit(X.hit.on, X.hit)); tH.h1 = { disp: X.hit.disp, diff: X.hit.diff || [] }; }
   else if (r2() < 0.35) { hits.push(mkHit("c", { list: "PEP list", strength: "Weak", diff: ["dob", "nat"], role: pick(r2, ["Retired teacher", "Port inspector", "Farm cooperative officer"]), src: "Practice PEP list, entry " + ri(r2, 100, 799), note: "Weak name match only." })); tH.h1 = { disp: "false", diff: ["dob", "nat"] }; }
@@ -1785,6 +1785,265 @@ function makeCase3(d) {
     id: d.id, desk: "d3", shape: d.shape, v: d.v, risky: d.risky, level: d.level, today, queue: { due: d.due, age: d.age },
     cust: { name: nf.full, caseType: "EDD file", type: "Individual", custId: "C-" + String(ri(r, 100000, 999999)), onboard: today, purpose: "Personal account with enhanced due diligence", product: form[5][1], channel: "Branch, face to face", prior: "Referred to EDD at onboarding", priorCases: 0, reports: 0 },
     form, rules, docs, hits, ident: null, screenWho: "the customer and every person named in the file", screenNote: "Only people named on the form or in documents you have opened are screened.", claims: claims.map(x => ({ id: x.id, kind: x.kind, text: x.text, amt: x.amt, sof: x.sof, docId: x.docId })), formVals: { deposit, networth }, truth: T, pic, rel: { name: R.name, word: relw0, role: relRole }
+  };
+}
+
+/* ===== desk4_stories.js: Desk 4 (periodic and trigger review) story structure. STORY4.<shape>[v](K) returns {h, d}: the honest and the risky version of one story.
+   Fields: occ, exp (what the file expects: src, cash "Low" or "Mostly cash", cty a list of countries), chg (changes recorded since the last approval: addr, role or link, each with a sup flag
+   for a document in the file), act (the 12 month summary: kind fit, up, down or dormant; ratio of actual to expected; cash share of credits; counterparties by country; large items),
+   hit (a screening hit on the customer c or on the linked person l), outcome (keep, raise, lower, edd, txn, docs), fac (factor overrides), kw (words a raise reason must use),
+   req, odd and gap rows, text. Place tokens: PH1 and PH2 (Philippine cities), VAL (Valdera, Low), KAR (Karnesia, Medium), ORS (Orsolia, High). All invented. ===== */
+const STORY4 = { change: [], activity: [], screen: [], steady: [] };
+const A4 = o => Object.assign({ kind: "fit", ratio: 1, cash: 0.02, cty: [["Philippines", 16]], big: [] }, o);
+const EXP_SAL = { src: "Salary", cash: "Low", cty: ["Philippines"] };
+const EXP_BIZ = { src: "Business sales", cash: "Low", cty: ["Philippines"] };
+const PH4 = (on, list, strength, disp, role, n, diff, note) => ({ on, list, strength, disp, role, src: (list === "Adverse media" ? "Practice news archive, article " : "Practice " + list.toLowerCase() + ", entry ") + n, diff: diff || [], note: note || (strength + " name match.") });
+
+STORY4.change[0] = K => ({
+  h: { occ: "Teacher", exp: EXP_SAL, chg: [{ k: "addr", old: "PH1", now: "PH2", sup: true }], act: A4(), outcome: "keep", kw: "", text: `${K.n} moved to another city in the Philippines and sent a bill for the new address. The country risk does not change. Update the profile and keep the rating.` },
+  d: { occ: "Teacher", exp: EXP_SAL, chg: [{ k: "addr", old: "PH1", now: "ORS", sup: true }], act: A4(), outcome: "raise", kw: "address|moved|move|relocat|orsol|country|bill",
+    gap: { addr: { t: "The customer now lives in Orsolia, a High risk country on the desk's list. The bill in the file confirms it.", rec: ["chg"], why: "A move to a higher-risk place is a trigger event. The change record shows it." } },
+    text: `${K.n} moved to Orsolia, which is High risk on the desk's country list, and sent a bill. The move is a trigger event. The risk of where the customer lives went up.` }
+});
+STORY4.change[1] = K => ({
+  h: { occ: "Accountant", exp: EXP_SAL, chg: [{ k: "role", old: "Staff accountant, " + K.co, now: "Accounting manager, " + K.co, real: false, sup: true }], act: A4(), outcome: "keep", kw: "", text: `${K.n} was promoted at the same employer. An employer letter is in the file. A promotion is not a new business role. Update the profile and keep the rating.` },
+  d: { occ: "Employee", exp: EXP_SAL, chg: [{ k: "role", old: "Employee, " + K.co, now: "Director, " + K.co2, real: true, sup: false }], act: A4(), outcome: "docs", req: [["r_role"]], kw: "role|director|position",
+    gap: { role: { t: `${K.n} is now a director of ${K.co2}. The file still says employee and nothing in it shows the role.`, rec: ["chg"], why: "A new business role is a trigger event. A change the customer reports with no document is not settled." } },
+    text: `The customer reported a new role as director of ${K.co2}. There is no registry record or letter. A new business role is a trigger event, and with no document the file cannot be updated yet.` }
+});
+STORY4.change[2] = K => ({
+  h: { occ: "Engineer", exp: EXP_SAL, chg: [{ k: "addr", old: "PH1", now: "VAL", sup: true }], act: A4(), outcome: "keep", kw: "",
+    odd: { addr: { t: "The new address is abroad, which looks like a trigger. Valdera is Low on the desk's country list and the bill is in the file.", rec: ["chg"], why: "A foreign address is not a trigger by itself. The country risk is what counts, and it is Low." } },
+    text: `${K.n} moved abroad to Valdera and sent a bill. A foreign address looks like a trigger, but Valdera is Low on the desk's list. The country risk does not go up.` },
+  d: { occ: "Engineer", exp: EXP_SAL, chg: [{ k: "addr", old: "PH1", now: "KAR", sup: false }], act: A4(), outcome: "docs", req: [["r_poa"]], kw: "address|moved|move|karnes|country",
+    gap: { addr: { t: "The customer says the address is in Karnesia, a Medium risk country, and nothing in the file shows it.", rec: ["chg"], why: "A move to a higher-risk place is a trigger event. With no proof of address the file cannot be updated." } },
+    text: `The customer reported a new address in Karnesia, Medium risk on the desk's list, by phone. There is no bill or other proof. The move is a trigger event and the file cannot be updated without a document.` }
+});
+STORY4.change[3] = K => ({
+  h: { occ: "Nurse", exp: EXP_SAL, chg: [{ k: "addr", old: "PH1", now: "PH2", sup: true }, { k: "role", old: "Nurse, " + K.co, now: "Nurse, " + K.co2, real: false, sup: true }], act: A4(), outcome: "keep", kw: "",
+    odd: { role: { t: "A new employer looks like a role change. It is the same type of job and an employer letter is in the file.", rec: ["chg"], why: "A new employer for the same type of job is not a new business role." } },
+    text: `${K.n} changed employer and city. The job is the same and both changes have documents in the file. Neither is a trigger event. Update the profile and keep the rating.` },
+  d: { occ: "Consultant", exp: EXP_SAL, chg: [{ k: "role", old: "Consultant, " + K.co, now: "Treasurer, " + K.co2, real: true, sup: true }], act: A4(), outcome: "raise", kw: "role|treasurer|position|officer",
+    gap: { role: { t: `${K.n} is now the treasurer of ${K.co2}. The registry record in the file shows it. The file's rating still reflects the old role.`, rec: ["chg"], why: "A new business role is a trigger event. The role now handles money for another company, which raises the customer risk." } },
+    text: `The registry record in the file shows ${K.n} as treasurer of ${K.co2}. Everything is documented, so the file is tidy. The new role is a trigger event and it raises the customer risk.` }
+});
+
+STORY4.activity[0] = K => ({
+  h: { occ: "Shop owner", exp: EXP_BIZ, act: A4({ ratio: 1.05 }), outcome: "keep", kw: "", text: `The activity summary matches what the file expects: the same source, the same countries and about the expected amount each month. Keep the rating.` },
+  d: { occ: "Shop owner", exp: EXP_BIZ, act: A4({ kind: "up", ratio: 2.8, big: [["Transfers in from an individual", 0.45, "Philippines", false]] }), outcome: "txn", fac: { a_fit: ["H"] }, kw: "",
+    gap: { activity: { t: "Money in is far above the file's expectation, and almost half of it is one transfer in from an individual with nothing to explain it.", rec: ["act_in", "act_large"], why: "The file said to expect business sales. The summary shows nearly three times as much, with a large transfer that no document explains." } },
+    text: `Money in is about 2.8 times what the file expects. Nearly half arrives as one transfer from an individual and nothing in the file explains it. A gap is a reason to look. Nothing explains it, so refer it for transaction review.` }
+});
+STORY4.activity[1] = K => ({
+  h: { occ: "Property owner", exp: EXP_SAL, act: A4({ kind: "up", ratio: 2.2, big: [["Sale of property (sale contract in the file)", 0.4, "Philippines", true]] }), outcome: "keep", fac: { a_fit: ["L"] }, kw: "",
+    text: `Money in is about 2.2 times the expectation. The large item is a property sale, and the sale contract is in the file. A gap is a reason to look, not proof. Here a document explains it. Keep the rating and name the contract.` },
+  d: { occ: "Trader", exp: EXP_SAL, act: A4({ kind: "up", ratio: 1.0, cash: 0.4, cty: [["Philippines", 9], ["Orsolia", 6]] }), outcome: "txn", fac: { a_fit: ["H"], g_flow: ["H"] }, kw: "",
+    gap: { mix: { t: "A large share of money in is cash deposits and six counterparties are in Orsolia, a High risk country. The file expected salary and no cash.", rec: ["act_cash", "act_cp"], why: "The total looks right, but the types and countries are not what the file expects." } },
+    text: `The total is close to the expectation, so the amount looks fine. The mix is not: 40 percent of the credits are cash deposits and six counterparties are in Orsolia. The file expected salary and no cash.` }
+});
+STORY4.activity[2] = K => ({
+  h: { occ: "Cash-heavy shop owner", exp: { src: "Business sales, mostly cash", cash: "Mostly cash", cty: ["Philippines", "Valdera"] }, act: A4({ cash: 0.6, cty: [["Philippines", 9], ["Valdera", 5]] }), outcome: "keep", kw: "",
+    odd: { mix: { t: "Cash deposits are 60 percent of credits and five counterparties are in Valdera. Both look heavy, and both are what the file says to expect.", rec: ["act_cash", "act_cp"], why: "The file expects mostly cash and Valdera counterparties. Activity that matches the file is not a gap, however heavy it looks." } },
+    text: `Cash is 60 percent of the credits and five counterparties are in Valdera. That looks heavy, but the file says to expect mostly cash and Valdera counterparties. The activity matches the file.` },
+  d: { occ: "Shop owner", exp: EXP_BIZ, act: A4({ kind: "dormant", ratio: 1, big: [["Transfer in from abroad", 0.5, "Valdera", false]], cty: [["Philippines", 3], ["Valdera", 2]] }), outcome: "txn", fac: { a_fit: ["H"] }, kw: "",
+    gap: { timing: { t: "Nothing came in for nine months. Then three months of large credits arrived, half of them one transfer from abroad.", rec: ["act_month", "act_large"], why: "The average looks close to the file's expectation, but the months do not. A long-dormant account that wakes is a trigger event." } },
+    text: `The 12 month average is about what the file expects, so the totals look fine. Nothing came in for nine months. Then three months of large credits arrived, half of it one transfer from abroad. The average hides the pattern.` }
+});
+STORY4.activity[3] = K => ({
+  h: { occ: "Executive", exp: EXP_SAL, act: A4({ ratio: 1.6, big: [["Annual bonus (payslip in the file)", 0.3, "Philippines", true]] }), outcome: "keep", kw: "",
+    odd: { activity: { t: "Money in is 1.6 times the expectation, which looks high. A bonus accounts for it and the payslip is in the file.", rec: ["act_in", "act_large"], why: "The increase is inside the range this desk treats as normal, and a document explains the large item." } },
+    text: `Money in is 1.6 times the expectation, which looks high. A bonus accounts for it and the payslip is in the file. The increase is inside this desk's normal range. Keep the rating.` },
+  d: { occ: "Consultant", exp: EXP_SAL, act: A4({ kind: "down", ratio: 0.3 }), outcome: "docs", req: [["r_income"]], kw: "",
+    gap: { activity: { t: "Money in fell to under a third of the file's expectation and nothing in the file says why.", rec: ["act_in", "act_month"], why: "A big drop is a big change in activity. It may mean the income stopped, so the occupation and income on file may be out of date." } },
+    text: `Money in is under a third of what the file expects. A big change in activity is a trigger event, and a drop may mean the income on file is out of date. Ask for updated proof of income.` }
+});
+
+STORY4.screen[0] = K => ({
+  h: { occ: "Teacher", exp: EXP_SAL, hit: PH4("c", "Adverse media", "Medium", "false", "Barangay tanod", "A-77", ["dob", "place"]), act: A4(), outcome: "keep", kw: "", text: `A news article names someone with the customer's name. The date of birth and the town differ from the customer. It is a namesake. Keep the rating.` },
+  d: { occ: "Teacher", exp: EXP_SAL, hit: PH4("c", "Adverse media", "Strong", "true", "Teacher", "A-78", [], "Article names the person and the school where the customer teaches."), act: A4(), outcome: "edd", kw: "media|article|news|adverse|match",
+    gap: { screen: { t: "An article about fraud names the customer. Date of birth, nationality and place match.", rec: ["screen"], why: "The file and the activity look fine. Screening is the only record that shows the adverse media." } },
+    text: `The file and the activity look fine. Screening returns an article about a fraud case that matches the customer on date of birth, nationality and place. Adverse media on the right person is a trigger event.` }
+});
+STORY4.screen[1] = K => ({
+  h: { occ: "Engineer", exp: EXP_SAL, chg: [{ k: "link", name: K.rel, sup: true }], hit: PH4("l", "PEP list", "Weak", "false", "Retired inspector", 140, ["dob", "nat"]), act: A4(), outcome: "keep", kw: "", text: `${K.rel} was added as a joint holder. The only hit is a weak PEP entry that differs on date of birth and nationality. It is a different person. Keep the rating.` },
+  d: { occ: "Engineer", exp: EXP_SAL, chg: [{ k: "link", name: K.rel, sup: true }], hit: PH4("l", "PEP list", "Strong", "true", "City councillor", 141), act: A4(), outcome: "edd", kw: "pep|link|joint|holder|match",
+    gap: { screen: { t: `${K.rel}, added as a joint holder, is a politically exposed person. The list entry matches on date of birth, nationality and place.`, rec: ["screen", "chg"], why: "A new link to a PEP is a trigger event. The change record shows the new holder and screening shows the PEP entry." } },
+    text: `${K.rel} was added as a joint holder. The PEP list entry matches on date of birth, nationality and place. A new link to a PEP is a trigger event. It needs enhanced due diligence.` }
+});
+STORY4.screen[2] = K => ({
+  h: { occ: "Nurse", exp: EXP_SAL, hit: PH4("c", "Adverse media", "Strong", "false", "Nurse", "A-91", ["dob"], "Article names a nurse with the customer's name and town."), act: A4(), outcome: "keep", kw: "",
+    odd: { screen: { t: "A strong media hit names a nurse in the customer's town. The date of birth differs by decades, so it is a different person.", rec: ["screen"], why: "Name, role and town match, but the date of birth does not. Clearing it needs the identifier that separates the two." } },
+    text: `A strong media hit names a nurse in the customer's town. The role and place match, but the date of birth differs by decades. It is a different person. The identifier that separates them is the date of birth.` },
+  d: { occ: "Accountant", exp: EXP_SAL, hit: PH4("c", "Adverse media", "Strong", "true", "Accountant", "A-92"), act: A4(), outcome: "edd", kw: "media|article|news|adverse|match",
+    gap: { screen: { t: "An article about a bribery case names the customer. Date of birth, nationality and place match.", rec: ["screen"], why: "The file is tidy and the activity fits. Only screening shows the media." } },
+    text: `Everything in the file is tidy. Screening returns an article about a bribery case that matches the customer on date of birth, nationality and place. The tidy file does not change what the match shows.` }
+});
+STORY4.screen[3] = K => ({
+  h: { occ: "Architect", exp: EXP_SAL, chg: [{ k: "link", name: K.rel, sup: true }], hit: PH4("l", "PEP list", "Strong", "false", "Provincial governor", 150, ["dob", "role"]), act: A4(), outcome: "keep", kw: "",
+    odd: { screen: { t: "A strong PEP entry shares the new holder's name and nationality. The date of birth and the role differ, so it is a different person.", rec: ["screen"], why: "Name and nationality match, but date of birth and role do not. A strong label is not a match." } },
+    text: `${K.rel} was added as a joint holder. A strong PEP entry shares the name and nationality, but the date of birth and role differ. The strength label is not a match. It is a different person.` },
+  d: { occ: "Architect", exp: EXP_SAL, chg: [{ k: "link", name: K.rel, sup: true }], hit: PH4("l", "PEP list", "Weak", "true", "Provincial board member", 151), act: A4(), outcome: "edd", kw: "pep|link|joint|holder|match",
+    gap: { screen: { t: `${K.rel}, the new joint holder, is a politically exposed person. The entry is labelled weak, but date of birth, nationality and place match.`, rec: ["screen", "chg"], why: "A weak label does not make a match weak. The identifiers match." } },
+    text: `${K.rel} was added as a joint holder. The PEP entry is labelled weak, but date of birth, nationality and place all match. The label is not the test. The identifiers are.` }
+});
+
+STORY4.steady[0] = K => ({
+  h: { occ: "Teacher", exp: EXP_SAL, act: A4({ ratio: 0.97 }), outcome: "keep", kw: "", text: `The file and the 12 months agree. The amount, the source and the countries are what the file expects. Nothing changed. Keep the rating and write down why.` },
+  d: { occ: "Teacher", exp: EXP_SAL, act: A4({ ratio: 1.0, cty: [["Philippines", 14], ["Orsolia", 1]], big: [["Transfer out to a company", 0.08, "Orsolia", false, "out"]] }), outcome: "txn", fac: { a_fit: ["H"], g_flow: ["H"] }, kw: "",
+    gap: { mix: { t: "One large transfer out went to a company in Orsolia, a High risk country, and nothing in the file explains it.", rec: ["act_large", "act_cp"], why: "The totals look right. The large items list shows one transfer to a High risk country that the file does not expect." } },
+    text: `The totals match the file. The large items list shows one transfer out to a company in Orsolia, a High risk country, with nothing in the file to explain it. The tidy total hides a large item.` }
+});
+STORY4.steady[1] = K => ({
+  h: { occ: "Teacher", exp: EXP_SAL, chg: [{ k: "addr", old: "KAR", now: "PH1", sup: true }], act: A4(), outcome: "lower", kw: "", text: `The customer moved from Karnesia, Medium risk, back to the Philippines, Low. A bill in the file proves the new address and the activity fits. The place risk went down, so the rating can go down. Name the bill.` },
+  d: { occ: "Teacher", exp: EXP_SAL, chg: [{ k: "addr", old: "KAR", now: "PH1", sup: false }], act: A4(), outcome: "docs", req: [["r_poa"]], kw: "",
+    gap: { addr: { t: "The customer says the address is back in the Philippines and nothing in the file shows it.", rec: ["chg"], why: "Lowering a rating needs a named record. The customer's word, however polite, is not a record." } },
+    text: `The customer has been with the bank for years, is polite and has a quiet account. The customer says the address is back in the Philippines, but no document shows it. A polite customer is not a reason to lower a rating. Ask for proof of address.` }
+});
+STORY4.steady[2] = K => ({
+  h: { occ: "Shop owner", exp: EXP_BIZ, act: A4({ ratio: 0.9, cash: 0.22 }), outcome: "keep", kw: "",
+    odd: { mix: { t: "Cash deposits are 22 percent of credits, which looks like a lot. It is inside what this desk expects for low cash use.", rec: ["act_cash"], why: "Some cash is normal. Under the 25 percent line this desk uses, it does not change the picture." } },
+    text: `Cash deposits are 22 percent of credits. That looks like a lot, but it is inside what the desk treats as low cash use. The amount and the countries fit the file. Keep the rating.` },
+  d: { occ: "Shop owner", exp: EXP_BIZ, act: A4({ ratio: 1.0, cty: [["Philippines", 10], ["Valdera", 4]] }), outcome: "txn", fac: { a_fit: ["H"] }, kw: "",
+    gap: { mix: { t: "Four counterparties are in Valdera. The file expects Philippines only.", rec: ["act_cp"], why: "The amount fits, but the countries do not. The file did not expect money to move to or from Valdera." } },
+    text: `The amount fits the file. Four counterparties are in Valdera, and the file expects the Philippines only. The total is tidy. The countries are not what the file said.` }
+});
+STORY4.steady[3] = K => ({
+  h: { occ: "Retired", exp: EXP_SAL, chg: [{ k: "role", old: "Employee, " + K.co, now: "Retired", real: false, sup: true }], act: A4({ ratio: 0.7 }), outcome: "keep", kw: "",
+    odd: { activity: { t: "Money in fell to 70 percent of the expectation, which looks like a drop. The customer retired and a letter in the file shows it.", rec: ["act_in", "chg"], why: "The drop is inside this desk's normal range and a document explains it." } },
+    text: `The customer retired and a letter in the file shows it. Money in fell to 70 percent of the expectation. That is inside the normal range and a document explains it. Retirement is not a new business role. Keep the rating.` },
+  d: { occ: "Retired", exp: EXP_SAL, act: A4({ kind: "dormant", ratio: 1, big: [["Transfers in from individuals", 0.6, "Philippines", false]], cty: [["Philippines", 6]] }), outcome: "txn", fac: { a_fit: ["H"] }, kw: "",
+    gap: { timing: { t: "Nothing came in for nine months. Then large transfers in from individuals arrived in three months.", rec: ["act_month", "act_large"], why: "A long-dormant account that wakes with large transfers from individuals is a trigger event. The total hides the pattern." } },
+    text: `The account was quiet for nine months. Then large transfers from individuals arrived over three months. The 12 month total is close to the expectation, so the amount looks fine. The months show the pattern.` }
+});
+
+/* ===== desk4_cases.js: Desk 4 (periodic and trigger review) case skeleton. Builds the file as last approved, the changes since, the 12 month activity summary and the truth model
+   from a descriptor and STORY4. What the activity shows against the file (cmp) is worked out from the summary, never typed into a story. ===== */
+const REQ4 = [
+  { id: "r_poa", label: "Proof of the new address in the customer's own name, dated within 3 months" },
+  { id: "r_role", label: "A registry record or an employer letter for the new role" },
+  { id: "r_income", label: "Updated proof of income or business activity" },
+  { id: "r_id", label: "A valid, unexpired government ID" },
+  { id: "r_selfletter", label: "A signed note from the customer explaining the change" }
+];
+const REC4 = [
+  { id: "act_in", label: "Activity summary: money in by type" }, { id: "act_out", label: "Activity summary: money out by type" }, { id: "act_cp", label: "Activity summary: counterparties by country" },
+  { id: "act_cash", label: "Activity summary: cash use" }, { id: "act_large", label: "Activity summary: large items" }, { id: "act_month", label: "Activity summary: credits by month" },
+  { id: "chg", label: "A change record on the file" }, { id: "prior", label: "The file as last approved" }, { id: "screen", label: "Screening result" }
+];
+const CMP_OPTS = [["fit", "Fits the file"], ["higher", "Much higher than the file expects"], ["lower", "Much lower than the file expects"], ["mix", "Different pattern: timing, types or countries"]];
+const RATE_OPTS = [["L", "Low"], ["M", "Medium"], ["H", "High"]];
+const TRG4 = [["addr", "Address moved to a higher-risk place"], ["role", "New business role"], ["pep", "New link to a PEP"], ["media", "Adverse media on the customer"], ["activity", "Big change in activity"], ["dormant", "Long-dormant account wakes"]];
+const CASH_LINE = 0.25, UP_LINE = 1.8, DOWN_LINE = 0.5;
+const KCITIES = ["Harth Landing", "Mora Quay"], OCITIES = ["Vask Harbour", "Delmere"];
+const D4_SEC = { prior: "ch6-review", act: "ch6-method", cmp: "ch6-method", trig: "ch6-trigger", upd: "ch6-change", dec: "ch6-change" };
+
+function cmpOf4(a, exp, E) {
+  const zero = a.months.filter(m => m.n === 0).length, ratio = a.totalIn / 12 / E, cashShare = a.cash.dep / a.totalIn, lim = exp.cash === "Low" ? CASH_LINE : 0.8;
+  if (zero >= 6) return "mix"; if (ratio >= UP_LINE) return "higher"; if (ratio <= DOWN_LINE) return "lower"; if (cashShare > lim) return "mix";
+  if (a.cp.some(x => !exp.cty.includes(x[0]) && x[1] >= 3)) return "mix";
+  if (a.large.some(it => (COUNTRY_RISK[it.country] || "L") === "H" && !it.sup)) return "mix";
+  return "fit";
+}
+
+function makeCase4(d) {
+  const r = rng(d.seed), r2 = rng(d.seed ^ 0x5bd1e995), today = addDays("2027-03-15", d.seed % 60), dt = n => addDays(today, n);
+  const P = makePerson(r, d.market, false), nf = nameForms(P); P.name = nf.full;
+  let L = makePerson(r, d.market, false), g = 0; while (L.first === P.first && g++ < 40) L = makePerson(r, d.market, false); L.name = L.first + " " + L.mid + " " + L.last;
+  const word = pick(r2, CO_WORDS), word2 = pick(r2, CO_WORDS.filter(x => x !== word)), trade = pick(r2, CO_TRADES);
+  const K = { n: nf.full, rel: L.name, co: word + " " + trade[0] + " Corporation", co2: word2 + " " + pick(r2, CO_TRADES)[0] + " Corporation" };
+  const X = STORY4[d.shape][d.v](K)[d.risky ? "d" : "h"];
+  const ph = CITIES.slice(), c1 = pick(r2, ph), c2 = pick(r2, ph.filter(x => x !== c1));
+  const place = (tok) => ({ PH1: [c1, "Philippines"], PH2: [c2, "Philippines"], VAL: [pick(r2, FCITIES), "Valdera"], KAR: [pick(r2, KCITIES), "Karnesia"], ORS: [pick(r2, OCITIES), "Orsolia"] })[tok];
+  const risk = cn => COUNTRY_RISK[cn] || "L";
+  const E = Math.round((90000 + r2() * 130000) / 100) * 100, exp = X.exp, a0 = X.act, ratio = a0.ratio;
+
+  /* the 12 month summary */
+  const totalIn = Math.round(E * 12 * ratio / 100) * 100, months = [];
+  const mlabel = i => { const s = addDays(today, -30 * (11 - i)).split("-"); return MON[+s[1] - 1] + " " + s[0]; };
+  if (a0.kind === "dormant") { const q = Math.round(totalIn / 3 / 100) * 100; for (let i = 0; i < 12; i++) months.push({ m: mlabel(i), n: i < 9 ? 0 : i < 11 ? q : totalIn - 2 * q }); }
+  else { let rest = totalIn; for (let i = 0; i < 12; i++) { const n = i === 11 ? rest : Math.round(totalIn / 12 * (0.92 + r2() * 0.16) / 100) * 100; months.push({ m: mlabel(i), n }); rest -= n; } }
+  const cashDep = Math.round(totalIn * a0.cash / 100) * 100;
+  const bigs = (a0.big || []).map(b => ({ lab: b[0], amt: Math.round(totalIn * b[1] / 100) * 100, country: b[2], sup: !!b[3], dir: b[4] || "in" }));
+  const bigIn = bigs.filter(b => b.dir === "in"), bigOut = bigs.filter(b => b.dir === "out");
+  const restIn = totalIn - cashDep - bigIn.reduce((s, b) => s + b.amt, 0), main = Math.round(restIn * 0.82 / 100) * 100;
+  const inTypes = [[exp.src.split(",")[0] === "Salary" ? "Salary" : "Business sales", main], ["Transfers in from individuals", restIn - main], ["Cash deposits", cashDep]].concat(bigIn.map(b => [b.lab, b.amt])).filter(x => x[1] > 0);
+  const totalOut = Math.round(totalIn * 0.92 / 100) * 100, wd = Math.round(totalOut * (a0.cash * 0.4 + 0.03) / 100) * 100, outBig = bigOut.reduce((s, b) => s + b.amt, 0);
+  const bills = Math.round(totalOut * 0.3 / 100) * 100, card = Math.round(totalOut * 0.22 / 100) * 100, tind = Math.round(totalOut * 0.15 / 100) * 100;
+  const outTypes = [["Bills and rent", bills], ["Card and shop spending", card], ["Transfers out to individuals", tind], ["Cash withdrawals", wd]].concat(bigOut.map(b => [b.lab, b.amt])).concat([["Transfers out to companies", totalOut - bills - card - tind - wd - outBig]]).filter(x => x[1] > 0);
+  const reg = [["Salary or sales credit", Math.round(E * 0.7 / 100) * 100, "in", "Philippines", true, "Normal pattern"], ["Rent and bills", Math.round(E * 0.5 / 100) * 100, "out", "Philippines", true, "Normal pattern"]];
+  const large = bigs.map((b, i) => ({ date: dt(-ri(r2, 10, 300)), dir: b.dir, what: b.lab, amt: b.amt, country: b.country, sup: b.sup, note: b.sup ? "Document in the file" : "None in the file" }))
+    .concat(reg.map(x => ({ date: dt(-ri(r2, 10, 300)), dir: x[2], what: x[0], amt: x[1], country: x[3], sup: true, note: x[5] }))).sort((p, q) => q.amt - p.amt).slice(0, 3);
+  const cp = a0.cty.map(x => [x[0], x[1]]);
+  const act = { months, inTypes, outTypes, cp, cash: { depN: ri(r2, 3, 40), dep: cashDep, wdN: ri(r2, 5, 60), wd }, large, totalIn, totalOut };
+  const avg = Math.round(totalIn / 12), cmp = cmpOf4(act, exp, E), zero = months.filter(m => m.n === 0).length;
+
+  /* changes since the last approval */
+  const chgRows = [], chgT = {}, trigs = { addr: false, role: false, pep: false, media: false, activity: false, dormant: false };
+  let curCountry = "Philippines", curCity = c1; const oldAddr = (cc) => ri(r, 3, 88) + " " + pick(r2, STREETS) + ", Brgy. " + pick(r2, BARANGAYS) + ", " + cc;
+  let oldRole = X.occ, addrNow = null;
+  (X.chg || []).forEach(ch => {
+    if (ch.k === "addr") {
+      const o = place(ch.old), n = place(ch.now);
+      const realTrig = "LMH".indexOf(risk(n[1])) > "LMH".indexOf(risk(o[1]));
+      curCountry = o[1]; curCity = o[0]; addrNow = { o, n, sup: ch.sup };
+      chgT.addr = { real: realTrig, sup: ch.sup }; trigs.addr = realTrig;
+      chgRows.push(["Change recorded: address", `From ${o[0]}, ${o[1]} to ${n[0]}, ${n[1]}, recorded ${fmtD(dt(-ri(r2, 20, 90)))}. ${ch.sup ? "Proof in the file: a bill in the customer's name at the new address." : "No document yet: the customer reported it by phone."}`]);
+    } else if (ch.k === "role") {
+      chgT.role = { real: !!ch.real, sup: ch.sup }; trigs.role = !!ch.real; oldRole = ch.old;
+      chgRows.push(["Change recorded: role", `From ${ch.old} to ${ch.now}, recorded ${fmtD(dt(-ri(r2, 20, 90)))}. ${ch.sup ? "Proof in the file: " + (ch.now === "Retired" ? "a letter from the employer" : "a registry record or employer letter") + "." : "No document yet: the customer reported it by phone."}`]);
+    } else if (ch.k === "link") {
+      chgT.link = { real: false, sup: true };
+      chgRows.push(["Change recorded: new linked person", `${K.rel} was added as a joint holder on ${fmtD(dt(-ri(r2, 20, 90)))}. Date of birth ${fmtD(L.dob)}, nationality ${L.natName}, place ${L.city}.`]);
+    }
+  });
+  if (!addrNow) { curCountry = "Philippines"; curCity = c1; }
+  /* hits */
+  const hits = [], tH = {}, ent = Q_ => (Q_.last + ", " + Q_.first + " " + Q_.mid).toUpperCase();
+  if (X.hit) {
+    const h = X.hit, Q_ = h.on === "c" ? P : L, dif = h.diff || [], shift = k => fmtD((parseInt(Q_.dob.slice(0, 4), 10) + k) + Q_.dob.slice(4)), role = h.on === "c" ? X.occ : "Joint holder";
+    hits.push({ id: "h1", pid: h.on, who: Q_.name, matched: ent(Q_), list: h.list, strength: h.strength, dob: dif.includes("dob") ? shift(-ri(r2, 12, 27)) : fmtD(Q_.dob), nat: dif.includes("nat") ? "Orsolian" : Q_.natName, place: dif.includes("place") ? pick(r2, CITIES.concat(FCITIES).filter(x => x !== Q_.city)) : Q_.city, role: h.role, src: h.src, note: h.note, ident: { dob: Q_.dob, nat: Q_.natName, place: Q_.city, role } });
+    tH.h1 = { disp: h.disp, diff: dif };
+    if (h.disp === "true") { if (h.on === "l") trigs.pep = true; else trigs.media = true; }
+  }
+  trigs.activity = ["higher", "lower"].includes(cmp) || (cmp === "mix" && zero < 6); trigs.dormant = zero >= 6;
+
+  /* truth */
+  const fac = { c_pep: ["L"], c_role: ["L"], g_res: ["L"], g_flow: ["L"], a_fit: ["L"] };
+  const grisk = addrNow && addrNow.sup ? risk(addrNow.n[1]) : risk(curCountry);
+  fac.g_res = [grisk]; if (chgT.role && chgT.role.real && chgT.role.sup) fac.c_role = ["M"];
+  fac.g_flow = ["LMH"[Math.max.apply(null, cp.map(x => "LMH".indexOf(risk(x[0]))).concat([0]))]];
+  fac.a_fit = [cmp === "fit" ? "L" : "M"]; if (trigs.pep || trigs.media) fac.c_pep = ["H"];
+  Object.keys(X.fac || {}).forEach(k => { fac[k] = X.fac[k]; });
+  const mx = Object.keys(fac).reduce((m, k) => Math.max(m, Math.min.apply(null, fac[k].map(x => "LMH".indexOf(x)))), 0), mxHi = Object.keys(fac).reduce((m, k) => Math.max(m, Math.max.apply(null, fac[k].map(x => "LMH".indexOf(x)))), 0);
+  const band = BANDS.slice(mx, mxHi + 1), outcome = X.outcome;
+  let prior = band[0] === "Low" ? 0 : band[0] === "Medium" ? 1 : 2;
+  if (outcome === "raise") prior = Math.max(0, mx - 1); else if (outcome === "lower") prior = Math.min(2, mxHi + 1); else if (outcome === "edd" || outcome === "txn") prior = Math.max(0, mx - 1); else prior = mx;
+  const priorL = "LMH"[prior], priorDate = dt(-ri(r, 330, 700));
+  const changes = (X.chg || []).map(ch => ({ key: ch.k, label: ch.k === "addr" ? "Address" : ch.k === "role" ? "Role" : "New linked person" }));
+  const T = { outcome, dec: [outcome], alt: [], esc: false, prior: priorL, expected: E, avg, cmp, trigs, chg: chgT, fac, band, req: X.req || [], hits: tH, kw: X.kw || "", text: X.text, mustOpen: [], noRate: false, rddOk: false };
+
+  /* the file as last approved */
+  const oldA = curCity + ", " + curCountry, form = [["Customer name", nf.full], ["Customer since", fmtD(dt(-ri(r, 800, 2500)))], ["Date of birth", fmtD(P.dob)], ["Nationality", P.natName], ["Occupation as approved", oldRole], ["Address as approved", oldAddr(oldA)],
+    ["Declared purpose", "Personal account"], ["Expected monthly credits", money(E)], ["Expected main source", exp.src], ["Expected cash use", exp.cash], ["Expected counterparty countries", exp.cty.join(" and ")], ["Rating at last approval", LVL[priorL] + ", reviewed " + fmtD(priorDate)], ["PEP link at last approval", "None"]].concat(chgRows);
+  const rules = ["A review re-checks identity, ownership, purpose, expected activity and rating. How often is set by each institution's own policy. A common pattern is high risk about every year, medium every two to three years and low every five years or by trigger.", "Compare the file's expected activity with the last 12 months. A gap is a reason to look, not proof. Ask what explains it, then find the document that does.", "Trigger events: an address moved to a higher-risk place, a new business role, a new link to a PEP, adverse media on the customer, a big change in activity, and a long-dormant account that wakes.",
+    "In this desk, activity is a big change when money in is 1.8 times the expectation or more, or half of it or less. Cash deposits above 25 percent of credits are high for a customer whose file expects low cash. A change in rating needs a typed reason that names a fact. Do not lower a rating because the customer is polite or quiet.", "A change on the file counts only when a document supports it. Name the document you want. The customer's own note is not evidence.", COUNTRY_RULE];
+
+  /* concealer rows: the file says one thing and the activity summary says another */
+  const pctCash = Math.round(cashDep / totalIn * 100), zeroTxt = zero ? `${zero} of 12 months have no credits.` : "Credits arrive in all 12 months.";
+  const cpTxt = cp.map(x => x[0] + " " + x[1]).join(", ");
+  const rowDefs = [["activity", "Money in against the file", `The file expects about ${money(E)} a month from ${exp.src}.`, `Money in averages ${money(avg)} a month, ${(avg / E).toFixed(1)} times the expectation.`, "ch6-method"],
+    ["mix", "Cash use and countries", `The file expects cash use: ${exp.cash}. Countries: ${exp.cty.join(" and ")}.`, `Cash deposits are ${pctCash} percent of credits. Counterparties by country: ${cpTxt}.`, "ch6-method"],
+    ["timing", "Pattern across the months", "The file expects steady monthly credits.", zeroTxt, "ch6-method"]];
+  if (chgT.addr) rowDefs.push(["addr", "Address", `Address as approved: ${curCity}, ${curCountry}. A change to ${addrNow.n[0]}, ${addrNow.n[1]} is recorded. ${addrNow.sup ? "A bill is in the file." : "No document is in the file."}`, addrNow.sup ? "The customer lives at the new address and the bill shows it." : "No record shows where the customer lives now.", "ch6-trigger"]);
+  if (chgT.role) rowDefs.push(["role", "Role", `Role as approved: ${oldRole}. A change is recorded. ${chgT.role.sup ? "A document is in the file." : "No document is in the file."}`, chgT.role.sup ? "The record in the file shows the new role." : "No record shows the new role.", "ch6-trigger"]);
+  rowDefs.push(["screen", "Screening result", "Screening returned: " + (hits.length ? hits.map(h => h.list + " (" + h.strength + ")").join("; ") : "no hits") + ".", hits.length ? (tH.h1.disp === "true" ? "The hit is the customer or the new holder." : "The hit is a different person.") : "No hits and no true match.", "ch4-compare"]);
+  const pic = rowDefs.map(rd => { const k = rd[0], gx = X.gap && X.gap[k], ox = X.odd && X.odd[k];
+    return { key: k, type: k, label: rd[1], paper: rd[2], tr: gx ? gx.t : ox ? ox.t : rd[3], kind: gx ? "gap" : ox ? "odd" : "match", rec: gx ? gx.rec : ox ? ox.rec : [], why: (gx || ox) ? (gx || ox).why : "Nothing to expose in this field.", sec: rd[4] }; });
+
+  return {
+    id: d.id, desk: "d4", shape: d.shape, v: d.v, risky: d.risky, level: d.level, today, queue: { due: d.due, age: d.age },
+    cust: { name: nf.full, caseType: "Periodic and trigger review", type: "Individual", custId: "C-" + String(ri(r, 100000, 999999)), onboard: dt(-ri(r, 800, 2500)), purpose: "Personal account", product: "Savings and payments account", channel: "Branch, face to face", prior: LVL[priorL] + ", reviewed " + fmtD(priorDate), priorCases: 1, reports: 0 },
+    form, rules, docs: [], hits, ident: null, screenWho: "the customer and the people linked to the account", screenNote: "This is the re-screen. New facts since the last approval are included.", act, linked: { name: L.name }, changes, formVals: { expected: E, avg }, truth: T, pic
   };
 }
 
@@ -2255,6 +2514,185 @@ ${T.req.length ? `<tr><th>Evidence to request</th><td>${T.req.map(g => g.map(hl)
 <tr><th>Claims</th><td>${c.claims.map(x => `${esc(x.text)} (${money(x.amt)}): ${esc(docLab3(c, T.cl[x.id].doc))}. ${esc(decName(EV_RES, T.cl[x.id].res))}. Supports ${money(T.cl[x.id].supported)}. ${esc(T.cl[x.id].why)}`).join("<br>")}</td></tr>
 <tr><th>Screening</th><td>${c.hits.length ? c.hits.map(h => `${esc(h.matched)}: ${esc(HITDEC_EXPECT[T.hits[h.id].disp])}. ${esc(hitWhy(c, h, T.hits[h.id]))}`).join("<br>") : "No hits."}</td></tr>
 <tr><th>Figures</th><td>Opening deposit ${money(T.deposit)}. Declared total wealth ${money(T.networth)}.</td></tr></tbody></table>`;
+}
+
+/* ===== desk4.js: Desk 4 (periodic and trigger review). Tasks, Activity tab, Triggers tab, findings panel, judge, answer key. Separate state keys: kycdesk.v1.d4.* ===== */
+const QUIET_RE = /polite|quiet|friendly|nice|cooperat|long.?time|loyal|no (trouble|problem)|never (had|caused)|good customer|well.?behaved/i;
+const filled4 = v => v !== undefined && v !== "" && v !== null && !isNaN(Number(v));
+const trgGot = (w, id) => (w.trg && w.trg[id]) || "";
+const chgGot = (w, k) => (w.chgup && w.chgup[k]) || "";
+const YN = [["yes", "Yes, it applies"], ["no", "No, it does not"]];
+const UPD = [["update", "Update the profile with this change"], ["hold", "Do not update yet (a document is needed)"]];
+
+DESKS.d4 = {
+  id: "d4", prefix: "D4", name: DESK_META.d4.name, shapes: ["change", "activity", "screen", "steady"], hbMain: "ch6", hbConceal: "ch7", hbConcealRead: [{ sec: "ch7-intro" }],
+  tabs: ["profile", "activity", "triggers", "screening", "risk", "notes"], records: REC4, requests: REQ4, holdDecs: ["docs"], reqHead: { docs: "Updated documents to request (name which)" },
+  tasks: [
+    { id: "read", name: "Read the file as last approved" },
+    { id: "act", name: "Read the activity summary", needs: ["read"] },
+    { id: "compare", name: "Compare expected and actual activity", needs: ["act"] },
+    { id: "trig", name: "Check for trigger events", needs: ["compare"] },
+    { id: "screen", name: "Re-screen", needs: ["trig"] },
+    { id: "update", name: "Update the profile fields", needs: ["trig"] },
+    { id: "rate", name: "Re-rate", needs: ["screen", "update"] },
+    { id: "decide", name: "Decide", needs: ["rate"] }
+  ],
+  decisions: [
+    { id: "keep", label: "Keep rating" }, { id: "raise", label: "Raise rating (to what and why)" }, { id: "lower", label: "Lower rating (to what and why)" },
+    { id: "edd", label: "Refer for EDD" }, { id: "txn", label: "Refer for transaction review" }, { id: "docs", label: "Request updated documents" }
+  ],
+  factors: [
+    { id: "c_pep", g: "customer", label: "PEP status and adverse media" }, { id: "c_role", g: "customer", label: "Role and business" },
+    { id: "g_res", g: "geo", label: "Country of the address the file can prove" }, { id: "g_flow", g: "geo", label: "Countries the money moves through" },
+    { id: "a_fit", g: "activity", label: "Activity against the file" }
+  ],
+  figLabels: { prior: "rating at last approval", expected: "expected monthly credits", avg: "average monthly credits", cmp: "expected against actual" },
+  makeCase: makeCase4,
+  findings(c, w) {
+    return `<label for="${bid("fig.prior")}">Rating at last approval</label>${sel("fig.prior", w, RATE_OPTS, "Not chosen")}
+<label for="${bid("fig.expected")}">Expected monthly credits as approved (PHP)</label>${num("fig.expected", w)}
+<label for="${bid("fig.avg")}">Average monthly credits over the last 12 months (PHP)</label>${num("fig.avg", w)}
+<label for="${bid("fig.cmp")}">Expected against actual</label>${sel("fig.cmp", w, CMP_OPTS, "Not assessed")}
+<p class="small" style="margin-top:10px">Triggers: ${TRG4.filter(t => trgGot(w, t[0])).length} of ${TRG4.length} answered. Changes: ${c.changes.filter(x => chgGot(w, x.key)).length} of ${c.changes.length} answered. Screening: ${c.hits.filter(h => w.hits[h.id] && w.hits[h.id].dec).length} of ${c.hits.length} hits have a disposition${w.screen.run ? "" : " (screening not run yet)"}. Band: ${esc(bandOf(c, w) || "not rated yet")}.</p>`;
+  },
+  todo(c, w) {
+    const t = [], D = this, nd = D.tasks.filter(x => w.tasks[x.id] !== "done").length;
+    if (nd) t.push(nd + " task" + (nd === 1 ? "" : "s") + " not marked Done");
+    if (!w.fig.prior || !filled4(w.fig.expected)) t.push("Rating and expected credits as approved not recorded");
+    if (!filled4(w.fig.avg)) t.push("Average monthly credits not recorded"); if (!w.fig.cmp) t.push("Expected against actual not assessed");
+    const nt = TRG4.filter(x => !trgGot(w, x[0])).length; if (nt) t.push(nt + " trigger question" + (nt === 1 ? "" : "s") + " not answered");
+    const nc = c.changes.filter(x => !chgGot(w, x.key)).length; if (nc) t.push(nc + " change" + (nc === 1 ? "" : "s") + " on the file not answered");
+    if (!w.screen.run) t.push("Screening not run"); else if (c.hits.some(h => !(w.hits[h.id] && w.hits[h.id].dec))) t.push("A screening hit has no disposition");
+    if (!allRated(c, w)) t.push("Risk factors not all picked");
+    if (!w.dec) t.push("Decision not chosen"); if (!(w.reason || "").trim()) t.push("Reason not typed");
+    if (w.dec === "docs" && !D.requests.some(r => w.req[r.id])) t.push("No documents named");
+    if (!(w.note || "").trim()) t.push("Case note empty");
+    return t;
+  },
+  evidence(t, c, w) {
+    switch (t) {
+      case "read": return !!w.fig.prior && filled4(w.fig.expected);
+      case "act": return filled4(w.fig.avg);
+      case "compare": return !!w.fig.cmp;
+      case "trig": return TRG4.every(x => !!trgGot(w, x[0]));
+      case "screen": return w.screen.run && c.hits.every(h => w.hits[h.id] && w.hits[h.id].dec);
+      case "update": return c.changes.every(x => !!chgGot(w, x.key));
+      case "rate": return allRated(c, w);
+      case "decide": return !!w.dec && !!(w.reason || "").trim();
+    }
+    return false;
+  },
+  judge(c, w) { return judge4(c, w, this); },
+  key(c) { return key4(c); }
+};
+
+/* ----- Activity tab: the 12 month summary. Fictional. Nothing is worked out for the learner. ----- */
+const tbl4 = (head, rows) => `<div style="overflow-x:auto"><table class="cmp"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+TABS.activity = function (c, w, D) {
+  const a = c.act;
+  return `<h2>Activity: last 12 months</h2><p class="small">A fictional summary of the account. It is not compared with the file for you. Totals are as the summary gives them.</p>
+<h3>Totals</h3>${kv([["Total money in", money(a.totalIn)], ["Total money out", money(a.totalOut)]])}
+<h3>Credits by month</h3>${tbl4(["Month", "Credits (PHP)"], a.months.map(m => [m.m, m.n.toLocaleString("en-US")]))}
+<h3>Money in by type</h3>${tbl4(["Type", "Amount (PHP)"], a.inTypes.map(x => [x[0], x[1].toLocaleString("en-US")]))}
+<h3>Money out by type</h3>${tbl4(["Type", "Amount (PHP)"], a.outTypes.map(x => [x[0], x[1].toLocaleString("en-US")]))}
+<h3>Counterparties by country</h3>${tbl4(["Country", "Counterparties"], a.cp.map(x => [x[0], String(x[1])]))}
+<h3>Cash use</h3>${kv([["Cash deposits", a.cash.depN + " deposits, " + money(a.cash.dep)], ["Cash withdrawals", a.cash.wdN + " withdrawals, " + money(a.cash.wd)]])}
+<h3>Large items</h3>${tbl4(["Date", "Direction", "What it was", "Amount (PHP)", "Country", "Support in the file"], a.large.map(x => [fmtD(x.date), x.dir === "in" ? "In" : "Out", x.what, x.amt.toLocaleString("en-US"), x.country, x.note]))}`;
+};
+TABS.triggers = function (c, w, D) {
+  return `<h2>Triggers and changes</h2><p class="small">Answer each trigger question for this file. Then say what to do with each change recorded since the last approval.</p>
+<h3>Trigger events</h3>${TRG4.map(t => `<div class="frow"><span id="tl-${t[0]}">${esc(t[1])}</span>${radios("trg." + t[0], w, YN, "seg")}</div>`).join("")}
+<h3>Changes recorded since the last approval (${c.changes.length})</h3>${c.changes.length ? c.form.filter(r => /^Change recorded/.test(r[0])).map((r, i) => `<article class="maprow" id="chg-${c.changes[i].key}"><h3 style="margin:0 0 6px">${esc(r[0])}</h3><p class="small">${esc(r[1])}</p>${radios("chgup." + c.changes[i].key, w, UPD)}</article>`).join("") : `<p>No change is recorded on the file.</p>`}`;
+};
+
+/* ----- judge ----- */
+function facWhy4(c, id, al) {
+  const T = c.truth;
+  if (id === "c_pep") return al[0] === "H" ? "A true match on a PEP entry or on adverse media for the customer or a person linked to the account puts this factor at High." : "No true PEP match and no true adverse media match. A namesake or a weak label is not a match.";
+  if (id === "c_role") return al[0] === "M" ? "A new business role that a record in the file shows moves this factor up one step." : "The role and business are unchanged, or the change is not a new business role.";
+  if (id === "g_res") return COUNTRY_RULE + " Use the country of the address the file can prove today. A move the file does not prove does not change the country.";
+  if (id === "g_flow") return "This is the highest country risk among the counterparties and the large items. " + COUNTRY_RULE;
+  return al[0] === "L" ? "The activity fits the file, or a gap in it is explained by a document in the file." : al[0] === "H" ? "The activity does not fit the file and nothing in the file explains it." : "The activity differs from the file. Medium is defensible until a document explains it.";
+}
+const DWHY4 = {
+  keep: "Nothing in the file or the activity changes the risk, or a gap is explained by a document in the file. Keep the rating and write down why.",
+  raise: "A documented fact raises one risk factor, so the band goes up. Raise the rating, say to what, and name the fact.",
+  lower: "A named record shows a risk factor has gone down and nothing else went up. Lower the rating and name the record. A polite or quiet customer is not a reason.",
+  edd: "A true match on adverse media or on a PEP entry changes how hard you look. Refer for enhanced due diligence. Do not change the rating on the label's strength.",
+  txn: "The activity does not fit the file and nothing in the file explains it. That goes to transaction review. The analyst does not explain it away.",
+  docs: "A change or a gap rests on the customer's word. Name the document you want before the file or the rating changes."
+};
+function judge4(c, w, D) {
+  const T = c.truth, J = jNew(), dl = id => (D.decisions.find(x => x.id === id) || {}).label, LB = x => decName(RATE_OPTS, x);
+  /* the file as last approved */
+  const pg = w.fig.prior || "";
+  if (pg === T.prior) J.ST.push("You read the rating at the last approval correctly."); else J.gap("prior", "Rating at last approval", LB(T.prior), pg ? LB(pg) : "Not chosen", "The file as last approved gives the rating and the date it was reviewed. Every change is measured from it.", "ch6-review");
+  J.rows.push({ field: "Rating at last approval", expected: LB(T.prior), did: pg ? LB(pg) : "Not chosen", ok: pg === T.prior });
+  jFigs(J, w, [["expected", "Expected monthly credits as approved", T.expected]], "Record the figure exactly as the file gives it. The activity is compared with it.", "ch6-review");
+  const av = w.fig.avg, avOk = filled4(av) && Math.abs(Number(av) - T.avg) <= 100;
+  if (!avOk) J.gap("fig-avg", "Average monthly credits over the last 12 months", money(T.avg) + " (total money in divided by 12)", filled4(av) ? money(av) : "Not recorded", "Divide the total money in on the Activity tab by 12. An average hides the months, so read the months as well.", "ch6-method");
+  J.rows.push({ field: "Average monthly credits", expected: money(T.avg), did: filled4(av) ? money(av) : "Not recorded", ok: avOk });
+  const cg = w.fig.cmp || "", cmpWhy = { fit: "The amount, the types and the countries are what the file expects, or a document explains a gap. Calling a fit a gap sends a clean file to review.", higher: `Money in averages ${money(T.avg)} against ${money(T.expected)} expected, which is ${(T.avg / T.expected).toFixed(1)} times. This desk calls 1.8 times or more a big change.`, lower: `Money in averages ${money(T.avg)} against ${money(T.expected)} expected, which is ${(T.avg / T.expected).toFixed(1)} times. This desk calls half or less a big change.`, mix: "The total may look right, but the months, the types or the countries differ from the file. Read the monthly credits, the cash use, the counterparties and the large items." }[T.cmp];
+  if (cg === T.cmp) J.ST.push("You compared the expected and the actual activity correctly."); else J.gap("cmp", "Expected against actual", decName(CMP_OPTS, T.cmp), cg ? decName(CMP_OPTS, cg) : "Not assessed", cmpWhy, "ch6-method");
+  J.rows.push({ field: "Expected against actual", expected: decName(CMP_OPTS, T.cmp), did: cg ? decName(CMP_OPTS, cg) : "Not assessed", ok: cg === T.cmp });
+  /* trigger events */
+  let tk = 0;
+  TRG4.forEach(t => {
+    const got = trgGot(w, t[0]), exp = T.trigs[t[0]] ? "yes" : "no", ok = got === exp;
+    if (ok) tk++; else J.gap("trg-" + t[0], "Trigger: " + t[1], exp === "yes" ? "Yes, it applies" : "No, it does not", got ? decName(YN, got) : "Not answered", exp === "yes" ? trgWhy4(c, t[0]) : "Nothing in this file makes this a trigger event. " + trgNo4(c, t[0]), "ch6-trigger");
+    J.rows.push({ field: "Trigger: " + t[1], expected: exp === "yes" ? "Yes" : "No", did: got ? (got === "yes" ? "Yes" : "No") : "Not answered", ok });
+  });
+  if (tk === TRG4.length) J.ST.push("All six trigger questions answered correctly."); else if (tk >= 4) J.ST.push(`${tk} of ${TRG4.length} trigger questions answered correctly.`);
+  /* changes on the file */
+  c.changes.forEach(ch => {
+    const got = chgGot(w, ch.key), sup = T.chg[ch.key].sup, exp = sup ? "update" : "hold", ok = got === exp;
+    if (!ok) J.gap("upd-" + ch.key, "Change on the file: " + ch.label, decName(UPD, exp), got ? decName(UPD, got) : "Not answered", sup ? "A document in the file supports this change, so the profile can be updated." : "No document supports this change. It rests on the customer's word, so the profile is not updated until a document arrives.", "ch6-change");
+    J.rows.push({ field: "Change: " + ch.label, expected: decName(UPD, exp), did: got ? decName(UPD, got) : "Not answered", ok });
+  });
+  if (c.changes.length && c.changes.every(ch => chgGot(w, ch.key) === (T.chg[ch.key].sup ? "update" : "hold"))) J.ST.push("Every change on the file was handled the way its document record says.");
+  jHits(J, c, w, T, null, "");
+  const ownBand = jFactors(J, c, w, T, D, facWhy4);
+  jOverride(J, c, w);
+  const sel1 = w.dec, expD = T.dec.map(dl).join(" or ");
+  if (!sel1) J.gap("dec", "Decision", expD, "No decision", DWHY4[T.outcome], "ch6-change");
+  else if (T.dec.includes(sel1)) J.ST.push(`Decision matches the key: ${dl(sel1)}.`);
+  else J.gap("dec", "Decision", expD, dl(sel1), DWHY4[T.outcome], "ch6-change");
+  /* the decision and your own band must agree */
+  if (ownBand && ["keep", "raise", "lower"].includes(sel1)) {
+    const bi = BANDS.indexOf(ownBand), pi = "LMH".indexOf(T.prior), okb = sel1 === "keep" ? bi === pi : sel1 === "raise" ? bi > pi : bi < pi;
+    if (!okb) J.gap("decband", "Decision against your band", sel1 === "keep" ? "Your band equals the last approved rating (" + LB(T.prior) + ")" : sel1 === "raise" ? "Your band is above " + LB(T.prior) : "Your band is below " + LB(T.prior), "You chose " + dl(sel1) + " with the band " + ownBand, "The decision to keep, raise or lower has to match the band you rated. A raise needs a higher band and a lower needs a lower one.", "ch6-change");
+  }
+  jReqs(J, w, T, D, sel1 === "docs", "ch6-change");
+  jReasonNote(J, w, "ch6-mistakes");
+  const rsn = (w.reason || "").trim();
+  if (rsn) {
+    if ((sel1 === "keep" || sel1 === "lower") && QUIET_RE.test(rsn)) J.gap("quiet", "Reason rests on how the customer behaves", "A reason that names a fact or a record", `"${rsn}"`, "Do not lower or keep a rating because the customer is polite, quiet or long standing. Name the figure, the record or the document.", "ch6-mistakes");
+    if (sel1 === "raise" && T.kw && !new RegExp(T.kw, "i").test(rsn)) J.gap("kw", "Reason for the raise", "A reason that names the fact that raises the rating", `"${rsn}"`, "A change in rating needs a typed reason tied to a named fact. Name what changed.", "ch6-change");
+    if (sel1 === "lower" && !MITIG_RE.test(rsn)) J.gap("kw", "Reason for the lower", "A reason that names the record that justifies a lower rating", `"${rsn}"`, "Lowering a rating needs a named record. A polite or quiet customer is not a record.", "ch6-change");
+  }
+  const tasks = jTasks(J, c, w, D);
+  if (!w.screen.run) J.N.push("You never ran the re-screen.");
+  return jDone(J, T, { tasks, read: (J.secs.length ? J.secs : ["ch6-method", "ch6-change"]).map(s => ({ sec: s })) });
+}
+function trgWhy4(c, id) {
+  const T = c.truth, ch = T.chg;
+  return { addr: "The new address is in a country that is higher risk on the desk's list than the old one. Read the change record.", role: "A new business role is recorded. A role at a company the customer did not run before is a trigger event.", pep: "A true PEP match on the person added to the account. Compare the identifiers on the Screening tab.", media: "A true adverse media match on the customer. Compare the identifiers on the Screening tab.", activity: "The activity differs from the file in a way this desk treats as a big change: the amount, the cash share or the countries.", dormant: "Most of the 12 months have no credits and the money arrives in a few months. A long-dormant account that wakes is a trigger event." }[id];
+}
+function trgNo4(c, id) {
+  const T = c.truth;
+  return { addr: "Either there was no move, or the new place is not higher risk.", role: "Either there was no role change, or it is the same type of job.", pep: "No true PEP match on anyone linked to the account.", media: "No true adverse media match on the customer. A namesake is not a match.", activity: "The activity is inside this desk's normal range, or fits the file.", dormant: "The account has activity in most months." }[id];
+}
+function key4(c) {
+  const T = c.truth, D = DESKS.d4, dl = id => (D.decisions.find(x => x.id === id) || {}).label, hl = id => (D.requests.find(r => r.id === id) || {}).label, LB = x => decName(RATE_OPTS, x);
+  return `<table class="res-t"><tbody>
+<tr><th>Decision</th><td>${T.dec.map(dl).join(" or ")}</td></tr>
+${T.req.length ? `<tr><th>Documents to request</th><td>${T.req.map(g => g.map(hl).join(" or ")).join("; and ")}</td></tr>` : ""}
+<tr><th>Rating</th><td>Last approved ${LB(T.prior)}. Band from the factors: ${T.band.join(" or ")}.</td></tr>
+<tr><th>Expected against actual</th><td>${esc(decName(CMP_OPTS, T.cmp))}. Expected ${money(T.expected)} a month. Actual average ${money(T.avg)}.</td></tr>
+<tr><th>Trigger events</th><td>${TRG4.map(t => `${esc(t[1])}: ${T.trigs[t[0]] ? "yes" : "no"}`).join("<br>")}</td></tr>
+${c.changes.length ? `<tr><th>Changes on the file</th><td>${c.changes.map(ch => `${esc(ch.label)}: ${T.chg[ch.key].sup ? "update, a document supports it" : "do not update yet, no document"}`).join("<br>")}</td></tr>` : ""}
+<tr><th>Risk factors</th><td>${D.factors.map(f => `${esc(f.label)}: ${T.fac[f.id].map(x => LVL[x]).join(" or ")}`).join("<br>")}</td></tr>
+<tr><th>Screening</th><td>${c.hits.length ? c.hits.map(h => `${esc(h.matched)}: ${esc(HITDEC_EXPECT[T.hits[h.id].disp])}. ${esc(hitWhy(c, h, T.hits[h.id]))}`).join("<br>") : "No hits."}</td></tr></tbody></table>`;
 }
 
 /* ===== handbook_content.js: chapters as data. Facts come from the owner's brief (sections 6 and 7). Nothing here was checked against primary text by the build. ===== */

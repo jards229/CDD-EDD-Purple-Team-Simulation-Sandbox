@@ -248,7 +248,7 @@ with sync_playwright() as p:
     # ---------- 5. layout ----------
     for w, h in ((1280, 900), (390, 844)):
         pg = new_page(b, w, h); t = pg.inner_text('#app')
-        assert pg.locator('.dcard').count() == 4 and t.count('Not built yet') == 2 and not pg.locator('[data-view="queue"][data-desk="d2"]').is_disabled()
+        assert pg.locator('.dcard').count() == 4 and t.count('Not built yet') == 0 and not pg.locator('[data-view="queue"][data-desk="d2"]').is_disabled()
         pg.click('[data-act="go"][data-view="queue"][data-desk="d2"]'); pg.wait_for_selector('table.rt')
         assert 'Business onboarding' in pg.inner_text('h1') and noscroll(pg)
         pg.click('[data-act="take-next"]'); pg.wait_for_selector('.cw')

@@ -84,7 +84,7 @@ function makeCase3(d) {
   const mkHit = (on, h) => {
     const Q_ = on === "c" ? P : R, dif = h.diff || [], shift = k => fmtD((parseInt(Q_.dob.slice(0, 4), 10) + k) + Q_.dob.slice(4));
     const role = on === "c" ? P.occ : relRole;
-    return { id: "h1", pid: on, who: Q_.name, matched: ent(Q_), list: h.list, strength: h.strength, dob: dif.includes("dob") ? shift(-ri(r2, 12, 27)) : fmtD(Q_.dob), nat: dif.includes("nat") ? "Orsolian" : Q_.natName, place: dif.includes("place") ? "Port Vell" : Q_.city, role: h.role, src: h.src, note: h.note, ident: { dob: Q_.dob, nat: Q_.natName, place: Q_.city, role } };
+    return { id: "h1", pid: on, who: Q_.name, matched: ent(Q_), list: h.list, strength: h.strength, dob: dif.includes("dob") ? shift(-ri(r2, 12, 27)) : fmtD(Q_.dob), nat: dif.includes("nat") ? "Orsolian" : Q_.natName, place: dif.includes("place") ? pick(r2, CITIES.concat(FCITIES).filter(x => x !== Q_.city)) : Q_.city, role: h.role, src: h.src, note: h.note, ident: { dob: Q_.dob, nat: Q_.natName, place: Q_.city, role } };
   };
   if (X.hit) { hits.push(mkHit(X.hit.on, X.hit)); tH.h1 = { disp: X.hit.disp, diff: X.hit.diff || [] }; }
   else if (r2() < 0.35) { hits.push(mkHit("c", { list: "PEP list", strength: "Weak", diff: ["dob", "nat"], role: pick(r2, ["Retired teacher", "Port inspector", "Farm cooperative officer"]), src: "Practice PEP list, entry " + ri(r2, 100, 799), note: "Weak name match only." })); tH.h1 = { disp: "false", diff: ["dob", "nat"] }; }

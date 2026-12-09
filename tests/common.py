@@ -198,3 +198,51 @@ def solve_analyst3(pg, c, tweak=None):
         for t in ('trig', 'pep', 'sof', 'sow', 'match', 'fit', 'screen', 'note', 'decide'): pg.select_option('#b-tasks_' + t, 'done')
     pg.click('#submit')
     pg.wait_for_selector('text=Gaps, named exactly')
+
+def case4(pg, cid):
+    return pg.evaluate("id=>KYC.getCase('d4',id)", cid)
+
+def open_case4(pg, shape, v, risky, seed=5, level=2):
+    pg.evaluate("a=>KYC.open('d4',a)", {'shape': shape, 'v': v, 'risky': risky, 'seed': seed, 'level': level})
+    pg.wait_for_selector('.cw')
+    return pg.evaluate("KYC.S.caseId")
+
+TRG_IDS = ('addr', 'role', 'pep', 'media', 'activity', 'dormant')
+REASON4 = 'The record in the file and the activity summary show this: the address, the role, the credits by month and the screening result support the decision.'
+
+def solve_analyst4(pg, c, tweak=None):
+    """Fill a Desk 4 case exactly as the key expects, through the UI. tweak(step, c) may return True to skip a step."""
+    T = c['truth']
+    skip = lambda s: tweak and tweak(s, c)
+    if not skip('figs'):
+        pg.select_option('#b-fig_prior', T['prior']); pg.fill('#b-fig_expected', str(T['expected'])); pg.fill('#b-fig_avg', str(T['avg']))
+    if not skip('cmp'): pg.select_option('#b-fig_cmp', T['cmp'])
+    pg.click('#tab-triggers')
+    if not skip('trg'):
+        for t in TRG_IDS: pg.check('#b-trg_%s__%s' % (t, 'yes' if T['trigs'][t] else 'no'))
+    if not skip('upd'):
+        for ch in c['changes']:
+            k = ch['key']; pg.check('#b-chgup_%s__%s' % (k, 'update' if T['chg'][k]['sup'] else 'hold'))
+    pg.click('#tab-screening')
+    if not skip('screen'):
+        pg.click('[data-act="run-screen"]')
+        for h in c['hits']:
+            th = T['hits'][h['id']]
+            pg.click('[data-act="open-hit"][data-id="%s"]' % h['id'])
+            pg.check('#b-hits_%s_dec__%s' % (h['id'], th['disp']))
+            if th['disp'] == 'false': r = 'Compared ' + ' and '.join(IDENT_WORDS[k] for k in th['diff']) + ': they differ from the person on file.'
+            elif th['disp'] == 'possible': r = 'The entry has no date of birth or role, so nationality and place alone cannot clear it.'
+            else: r = 'Date of birth, nationality and place all match the list entry.'
+            pg.fill('#b-hits_%s_reason' % h['id'], r)
+    pg.click('#tab-risk')
+    if not skip('risk'):
+        for f, al in T['fac'].items(): pg.check('#b-factors_%s__%s' % (f, al[0]))
+    pg.check('#b-dec__' + T['dec'][0])
+    if T['dec'][0] == 'docs':
+        for grp in T['req']: pg.check('#b-req_' + grp[0])
+    pg.fill('#b-reason', REASON4)
+    pg.fill('#b-note', 'What I checked: the file, the activity and the screening. What I found: see the triggers tab. What I decided: as chosen. Why: the record in the file.')
+    if not skip('tasks'):
+        for t in ('read', 'act', 'compare', 'trig', 'screen', 'update', 'rate', 'decide'): pg.select_option('#b-tasks_' + t, 'done')
+    pg.click('#submit')
+    pg.wait_for_selector('text=Gaps, named exactly')

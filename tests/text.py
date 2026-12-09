@@ -21,5 +21,18 @@ with sync_playwright() as p:
                     if tab == 'screening' and pg.locator('[data-act="run-screen"]').count(): pg.click('[data-act="run-screen"]')
                     t += pg.inner_text('#app')
                 assert not re.search(r'undefined|NaN|\[object', t), (shape, v, risky)
+    # Desks 2 to 4: every tab of every story, honest and risky, shows no undefined or NaN
+    for opener, dk in ((open_case2, 'd2'), (open_case3, 'd3'), (open_case4, 'd4')):
+        shapes = pg.evaluate("d=>KYC.DESKS[d].shapes", dk)
+        for shape in shapes:
+            for v in range(4):
+                for risky in (False, True):
+                    opener(pg, shape, v, risky, seed=20 + v); t = ''
+                    for i in range(pg.locator('[id^="tab-"]').count()):
+                        pg.locator('[id^="tab-"]').nth(i).click()
+                        while pg.locator('[data-act="open-doc"]').count(): pg.locator('[data-act="open-doc"]').first.click()
+                        if pg.locator('[data-act="run-screen"]').count(): pg.click('[data-act="run-screen"]')
+                        t += pg.inner_text('#app')
+                    assert not re.search(r'undefined|NaN|\[object', t), (opener.__name__, shape, v, risky)
     assert not pg.errs, pg.errs; b.close()
 print('text ok')

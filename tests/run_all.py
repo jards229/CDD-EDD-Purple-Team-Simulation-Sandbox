@@ -7,7 +7,7 @@ for f in sorted(glob.glob(root + '/src/*.js') + glob.glob(root + '/src/cases/*.j
     subprocess.run(['node', '--check', f], check=True)
 print('node --check ok')
 failed = []
-for t in ('text', 'consistency', 'ui', 'handbook', 'draft', 'analyst', 'conceal', 'desk2', 'desk3', 'golden'):
+for t in ('text', 'consistency', 'ui', 'handbook', 'draft', 'analyst', 'conceal', 'desk2', 'desk3', 'desk4', 'golden', 'golden_more'):
     print('==', t, flush=True)
     if subprocess.run([sys.executable, os.path.join(root, 'tests', t + '.py')], cwd=root).returncode: failed.append(t)
 print('FAILED: ' + ', '.join(failed) if failed else 'ALL TESTS PASSED'); sys.exit(1 if failed else 0)

@@ -34,7 +34,7 @@ const DESK_META = {
   d1: { n: 1, name: "Individual onboarding (CDD)", plain: "Check one new person's ID and details, screen them, rate the risk, decide how much diligence they need.", practise: "Spotting mismatches between documents, clearing screening hits by comparing named identifiers, and matching diligence to risk.", ch: ["ch1", "ch2", "ch4"], conc: ["ch7"], built: "Built" },
   d2: { n: 2, name: "Business onboarding (KYB and ownership)", plain: "Check a company's papers, find the real people behind it, rate the risk.", practise: "Working out who owns 20 percent or more, directly or through other companies, and who controls the company by other means.", ch: ["ch3", "ch2"], conc: ["ch7"], built: "Built" },
   d3: { n: 3, name: "EDD file", plain: "Build the deeper file for a high-risk customer: PEP, source of funds, source of wealth, approval note.", practise: "Matching each wealth claim to evidence and writing an approval note for senior management.", ch: ["ch5"], conc: ["ch7"], built: "Built" },
-  d4: { n: 4, name: "Periodic and trigger review", plain: "Compare what the file says with what the account does, then keep, raise or lower the rating.", practise: "Finding gaps between expected and actual activity and justifying a rating change with a named fact.", ch: ["ch6"], conc: ["ch7"], built: "Planned for milestone 3" }
+  d4: { n: 4, name: "Periodic and trigger review", plain: "Compare what the file says with what the account does, then keep, raise or lower the rating.", practise: "Finding gaps between expected and actual activity and justifying a rating change with a named fact.", ch: ["ch6"], conc: ["ch7"], built: "Built" }
 };
 const LEVELS = { 1: "1 Easy", 2: "2 Normal", 3: "3 Hard", 4: "4 Mixed" };
 const SEATS = { analyst: "Analyst seat", conceal: "Concealer's view" };
@@ -218,7 +218,7 @@ function analystPanes(c, w, D) {
 <section class="card panel" role="tabpanel" aria-labelledby="tab-${cur}">${TABS[cur](c, w, D)}</section></div>
 <div class="pane r">${decisionPanel(c, w, D)}${dock(c, w, D)}</div>`;
 }
-const TAB_NAME = { profile: "Profile", documents: "Documents", evidence: "Evidence", ownership: "Ownership", screening: "Screening", risk: "Risk", activity: "Activity", notes: "Notes" };
+const TAB_NAME = { profile: "Profile", documents: "Documents", evidence: "Evidence", ownership: "Ownership", screening: "Screening", risk: "Risk", triggers: "Triggers", activity: "Activity", notes: "Notes" };
 const TABS = {};
 TABS.profile = function (c, w, D) {
   return `<h2>Profile: application as submitted</h2>${kv(c.form)}<h3>Desk rules (this practice institution; invented)</h3><ol>${c.rules.map(r => `<li>${esc(r)}</li>`).join("")}</ol>
@@ -255,7 +255,7 @@ function hitCard(c, h, w) {
       : `<button class="btn sm" data-act="open-hit" data-id="${h.id}">Open this hit</button>`}</div></article>`;
 }
 TABS.risk = function (c, w, D) {
-  const groups = [["customer", "Customer"], ["geo", "Geography"], ["product", "Product or service"], ["channel", "Delivery channel"]];
+  const groups = [["customer", "Customer"], ["geo", "Geography"], ["product", "Product or service"], ["channel", "Delivery channel"], ["activity", "Activity against the file"]].filter(g => D.factors.some(f => f.g === g[0]));
   const sug = suggestBand(c, w), cur = bandOf(c, w);
   return `<h2>Risk rating</h2><p class="small">Rule used by this tool: the highest single factor sets the suggested band. You pick every factor yourself. You may override the band, but you must type a reason.</p>` +
     groups.map(g => `<div class="fgroup"><h3>${g[1]}</h3>` + D.factors.filter(f => f.g === g[0]).map(f => f.na ? `<div class="frow"><span>${esc(f.label)}</span><span class="small">Not applicable for this customer type</span></div>` : `<div class="frow"><span id="fl-${f.id}">${esc(f.label)}</span>${radios("factors." + f.id, w, [["L", "Low"], ["M", "Medium"], ["H", "High"]], "seg")}</div>`).join("") + `</div>`).join("") +
@@ -380,7 +380,7 @@ VIEWS.score = function () {
   };
   return `<div class="crumb"><h1>Scorecard</h1></div><p class="small">No points, no streaks. Each desk and seat keeps its own history in this browser.</p>${DESK_ORDER.filter(d => DESKS[d]).map(d => card(d, "analyst") + card(d, "conceal")).join("")}`;
 };
-const GAP_TAGS = { doc: "Document decision", docreason: "Missing document reason", fields: "Field comparison", fig: "Recorded figures", occ: "Occupation fit", hit: "Screening disposition", hitreason: "Screening reason without identifiers", factor: "Risk factor pick", band: "Band", override: "Override reason", dec: "Decision", rdd: "Reduced due diligence rule", req: "Documents requested", reason: "Decision reason", single: "Deciding on one fact", note: "Case note", task: "Task marked Done without the work", screen: "Screening not run", esc: "Senior review step", escnote: "Handover note", own: "Ownership: person not found", ownpct: "Ownership: share worked out", ownbasis: "Ownership: basis for being an owner", corp: "Ownership: company that holds shares", trig: "EDD trigger", pep: "PEP link", evdoc: "Evidence: document linked to the claim", evres: "Evidence: what the document shows", evamt: "Evidence: amount supported", apnote: "Approval note" };
+const GAP_TAGS = { doc: "Document decision", docreason: "Missing document reason", fields: "Field comparison", fig: "Recorded figures", occ: "Occupation fit", hit: "Screening disposition", hitreason: "Screening reason without identifiers", factor: "Risk factor pick", band: "Band", override: "Override reason", dec: "Decision", rdd: "Reduced due diligence rule", req: "Documents requested", reason: "Decision reason", single: "Deciding on one fact", note: "Case note", task: "Task marked Done without the work", screen: "Screening not run", esc: "Senior review step", escnote: "Handover note", own: "Ownership: person not found", ownpct: "Ownership: share worked out", ownbasis: "Ownership: basis for being an owner", corp: "Ownership: company that holds shares", trig: "EDD trigger", prior: "Rating at last approval", cmp: "Expected against actual", trg: "Trigger event", upd: "Profile update", decband: "Decision against your band", quiet: "Reason rests on how the customer behaves", kw: "Reason names the fact", pep: "PEP link", evdoc: "Evidence: document linked to the claim", evres: "Evidence: what the document shows", evamt: "Evidence: amount supported", apnote: "Approval note" };
 
 /* ----- settings ----- */
 VIEWS.settings = function () {

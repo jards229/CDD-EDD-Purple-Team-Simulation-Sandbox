@@ -1,27 +1,50 @@
 # KYC Desk
 
-A practice workstation for entry-level KYC and AML analyst work in the Philippines. Everything in it is invented: people, firms, banks, IDs, addresses, news outlets and watchlists.
+A practice workstation for entry-level KYC and AML analysts in the Philippines. One self-contained HTML page. Everything in it is invented: people, companies, banks, IDs, TINs, addresses, news outlets, watchlists, country risk list and thresholds. It is a practice tool, not legal or compliance advice.
 
-Four desks, each with two seats:
+## Play it
 
-| Desk | What you do |
-|------|-------------|
-| 1. Individual onboarding (CDD) | Check one new person's ID and details, screen them, rate the risk, decide. |
-| 2. Business onboarding (KYB and ownership) | Check a company's papers, find the real people behind it. |
-| 3. EDD file | Build the deeper file for a high-risk customer. |
-| 4. Periodic and trigger review | Compare what the file says with what the account does. |
+Open `index.html` in a browser. No server, no install, no account. Progress is saved in the browser (localStorage). Works at 390px (phone) and 1280px (desktop).
 
-Seats: **Analyst** (blue) works the file. **Concealer's view** (red) maps where a paper file differs from the true picture and which record would show it. It never teaches how to avoid detection.
+## What is in it
 
-A built-in Handbook teaches the job. Nothing is locked. No points, no streaks.
+| Desk | Work | Practice focus |
+|---|---|---|
+| 1 Individual onboarding | CDD on one person | Documents against the form, mismatches, occupation against activity, screening hits |
+| 2 Business onboarding | KYB and ownership | Tracing owners through layers, control without ownership, nominees |
+| 3 EDD file | Escalated file | Source of wealth evidence, PEP family, sign-off note for a supervisor |
+| 4 Periodic and trigger review | Existing customer | Activity against the file, trigger events, raise or lower the rating |
 
-Status: milestone 1. Desk 1 (both seats) and Handbook chapters 0, 1, 2 and 4 work. See `CLAUDE.md` for the plan and the rules.
+Each desk has two seats:
+- **Analyst (blue):** work the file, decide, give a reason.
+- **Concealer's view (red):** see what exposes a file and which record shows it. It never advises how to avoid detection.
+
+Each desk has 32 stories (4 shapes x 4 variants x honest or risky). Variants 0 and 1 have obvious tells. Variants 2 and 3 are hard: honest files look odd until a record explains them, and risky files look tidy until one detail does not fit.
+
+The **Handbook** (Ch 0 to 8) holds the method, the sources and a glossary. Every sourced statement carries a source tag.
+
+## How it behaves
+
+- No answers before you submit. After submit it names each gap: the field, what was expected, why.
+- "Show answer key" needs two presses.
+- You type your own reasons and notes. Nothing is auto-filled.
+- No points, no streaks. A scorecard per desk and per seat.
+- No time pressure unless you turn on timer mode (a target only).
+- Reason and note checks are keyword checks. The app does not claim to read meaning.
 
 ## Build and test
 
 ```bash
-python3 build.py            # writes index.html from src/
+python3 build.py                                   # writes index.html from src/
 PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers python3 tests/run_all.py
 ```
 
-Open `index.html` in a browser. It is one self-contained file. Add `?seed=123` to repeat a queue.
+Never edit `index.html` by hand. The build fails if an em dash or en dash gets in. Tests are Python Playwright (1.63.0, matching the installed Chromium). See `CLAUDE.md` for the code layout and the rules.
+
+## Limits you should know
+
+- Not run on real devices. All checks are Chromium in Playwright.
+- Handbook statements rest on secondary or vendor sources in places. The sites of BSP, SEC and FATF block automated fetching, so no primary text was opened. Every sourced statement shows "Check the primary text". Read the primary text before relying on any statement.
+- Thresholds (for example the 25 percent ownership line, PHP 15,000,000 wealth line, 12 month date rule) are invented practice rules.
+- The optional Claude artifact database path for attempts is untested.
+- Not published. Ask the owner before publishing.
