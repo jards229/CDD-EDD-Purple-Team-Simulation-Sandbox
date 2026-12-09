@@ -5,8 +5,8 @@ One self-contained HTML page. All people, companies, banks, IDs, TINs, addresses
 ## Status
 - All four desks are built, each with the Analyst seat and the Concealer's view. Handbook Ch 0 to 8 are written. Nothing has been run on a real phone or tablet; all checks are Playwright in Chromium.
 - Desk 1 individual onboarding (CDD). Desk 2 business onboarding (KYB and ownership). Desk 3 EDD file (escalation, evidence, sign-off note). Desk 4 periodic and trigger review (activity summary, triggers, rating change).
-- Left to do: a human read of the primary texts (see Handbook rules), a real-device check, and the owner's decision on publishing and on merging to `main`.
-- Not published, except one private Milestone 1 artifact the owner asked for. Ask before republishing.
+- Left to do: a human read of the primary texts (see Handbook rules), a real-device check, and the owner's decision on wider publishing.
+- Merged to `main`. One private artifact (owner only) was republished at the owner's request with all four desks. Ask before any wider publishing or sharing.
 
 ## Build and test
 - `python3 build.py` writes `index.html` from `src/`. Never edit `index.html` by hand. Build fails if an em dash or en dash gets in.
@@ -76,4 +76,4 @@ One self-contained HTML page. All people, companies, banks, IDs, TINs, addresses
 - Primary text check for every sourced Handbook statement (BSP, SEC, FATF sites block automated fetching).
 - Real-device check at 390px and 1280px.
 - The db path for attempts (Claude artifact) is not tested.
-- Optional: a Ch 6 glossary term for "Dormant account".
+- Sources updated after a web check (2025 MORB link, AMLC consolidated IRR, Circular 1218 and M-2026-005, SEC MC 15 s. 2025). All still secondary or unread; none opened as primary text.
